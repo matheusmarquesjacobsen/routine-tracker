@@ -88,61 +88,29 @@ function BoolToggle({
   onChange: (v: boolean | null) => void;
   colors: typeof Colors.light;
 }) {
-  const handleSim = () => {
+  const checked = value === true;
+
+  const handlePress = () => {
     Haptics.selectionAsync();
-    onChange(value === true ? null : true);
-  };
-  const handleNao = () => {
-    Haptics.selectionAsync();
-    onChange(value === false ? null : false);
+    onChange(checked ? null : true);
   };
 
   return (
-    <View style={toggleStyles.row}>
+    <TouchableOpacity onPress={handlePress} style={toggleStyles.row} activeOpacity={0.7}>
+      <View
+        style={[
+          toggleStyles.circle,
+          checked
+            ? { backgroundColor: colors.success, borderColor: colors.success }
+            : { backgroundColor: "transparent", borderColor: colors.border },
+        ]}
+      >
+        {checked && <Feather name="check" size={14} color="#fff" />}
+      </View>
       <Text style={[toggleStyles.label, { color: colors.text }]} numberOfLines={2}>
         {label}
       </Text>
-      <View style={toggleStyles.btnGroup}>
-        <TouchableOpacity
-          onPress={handleSim}
-          style={[
-            toggleStyles.btn,
-            toggleStyles.simBtn,
-            value === true
-              ? { backgroundColor: colors.success, borderColor: colors.success }
-              : { borderColor: colors.border },
-          ]}
-        >
-          <Text
-            style={[
-              toggleStyles.btnText,
-              { color: value === true ? "#fff" : colors.textMuted },
-            ]}
-          >
-            Sim
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={handleNao}
-          style={[
-            toggleStyles.btn,
-            toggleStyles.naoBtn,
-            value === false
-              ? { backgroundColor: colors.danger, borderColor: colors.danger }
-              : { borderColor: colors.border },
-          ]}
-        >
-          <Text
-            style={[
-              toggleStyles.btnText,
-              { color: value === false ? "#fff" : colors.textMuted },
-            ]}
-          >
-            Não
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
@@ -151,32 +119,23 @@ const toggleStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
     gap: 12,
+  },
+  circle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   label: {
     flex: 1,
     fontSize: 14,
     fontFamily: "Inter_500Medium",
     lineHeight: 20,
-  },
-  btnGroup: {
-    flexDirection: "row",
-    gap: 6,
-  },
-  btn: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    minWidth: 54,
-    alignItems: "center",
-  },
-  simBtn: {},
-  naoBtn: {},
-  btnText: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
   },
 });
 
@@ -217,7 +176,7 @@ function CollapsibleAlimentacao({
         style={[collapseStyles.header, { borderColor: colors.border, backgroundColor: colors.surface }]}
       >
         <View style={collapseStyles.left}>
-          <Feather name="utensils" size={14} color={colors.textSecondary} />
+          <Text style={collapseStyles.emoji}>🍽</Text>
           <Text style={[collapseStyles.title, { color: colors.text }]}>Alimentação</Text>
         </View>
         <View style={collapseStyles.right}>
@@ -289,6 +248,9 @@ const collapseStyles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  emoji: {
+    fontSize: 15,
   },
   right: {
     flexDirection: "row",

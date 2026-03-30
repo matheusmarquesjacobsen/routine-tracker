@@ -14,6 +14,7 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { JournalProvider } from "@/context/JournalContext";
 import { RoutineProvider } from "@/context/RoutineContext";
 
 SplashScreen.preventAutoHideAsync();
@@ -51,7 +52,9 @@ export default function RootLayout() {
           <GestureHandlerRootView>
             <KeyboardProvider>
               <RoutineProvider>
-                <RootLayoutNav />
+                <JournalProvider>
+                  <RootLayoutNav />
+                </JournalProvider>
               </RoutineProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

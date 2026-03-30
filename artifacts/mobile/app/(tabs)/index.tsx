@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import * as Haptics from "expo-haptics";
 import React, { useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   FlatList,
   Keyboard,
@@ -20,6 +21,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
+import { useJournal } from "@/context/JournalContext";
 import { Task, useRoutine } from "@/context/RoutineContext";
 
 type TimeOfDay = "morning" | "afternoon" | "evening" | "anytime";
@@ -323,8 +325,10 @@ export default function TodayScreen() {
   const colors = Colors[colorScheme === "dark" ? "dark" : "light"];
   const { tasks, todayCompleted, todayTotal, toggleTask, deleteTask, addTask } =
     useRoutine();
+  const { saveCheckIn, todayCheckIn } = useJournal();
   const insets = useSafeAreaInsets();
   const [showAdd, setShowAdd] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
 
   const progress = todayTotal > 0 ? todayCompleted / todayTotal : 0;
   const progressAnim = useRef(new Animated.Value(progress)).current;
@@ -366,6 +370,14 @@ export default function TodayScreen() {
       return result;
     }, [grouped]);
 
+  const handleCheckIn = async () => {
+    if (checkingIn) return;
+    setCheckingIn(true);
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    await saveCheckIn(todayCompleted, todayTotal);
+    setCheckingIn(false);
+  };
+
   const today = new Date();
   const dateStr = today.toLocaleDateString("en-US", {
     weekday: "long",
@@ -373,7 +385,62 @@ export default function TodayScreen() {
     day: "numeric",
   });
 
+  const isCheckInCurrent =
+    todayCheckIn !== null &&
+    todayCheckIn.completed_count === todayCompleted &&
+    todayCheckIn.total_count === todayTotal;
+
   const isWeb = Platform.OS === "web";
+
+  const CheckInFooter = (
+    <View
+      style={[
+        checkInStyles.footer,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          marginBottom: isWeb ? 34 + 84 : insets.bottom + 100,
+        },
+      ]}
+    >
+      <View style={checkInStyles.row}>
+        <View style={[checkInStyles.iconWrap, { backgroundColor: colors.tint + "18" }]}>
+          <Feather name="cloud" size={16} color={colors.tint} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[checkInStyles.title, { color: colors.text }]}>
+            {isCheckInCurrent ? "Check-in saved" : "Save today's check-in"}
+          </Text>
+          <Text style={[checkInStyles.sub, { color: colors.textMuted }]}>
+            {isCheckInCurrent
+              ? `${todayCompleted}/${todayTotal} tasks synced to Supabase`
+              : "Sync your progress to the cloud"}
+          </Text>
+        </View>
+        {isCheckInCurrent ? (
+          <Feather name="check-circle" size={20} color={colors.success} />
+        ) : (
+          <TouchableOpacity
+            onPress={handleCheckIn}
+            disabled={checkingIn || todayTotal === 0}
+            style={[
+              checkInStyles.btn,
+              {
+                backgroundColor:
+                  todayTotal === 0 ? colors.surfaceSecondary : colors.tint,
+              },
+            ]}
+          >
+            {checkingIn ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Text style={checkInStyles.btnText}>Check in</Text>
+            )}
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
 
   return (
     <View
@@ -472,12 +539,8 @@ export default function TodayScreen() {
             />
           );
         }}
-        contentContainerStyle={[
-          styles.list,
-          {
-            paddingBottom: isWeb ? 34 + 84 : insets.bottom + 100,
-          },
-        ]}
+        contentContainerStyle={styles.list}
+        ListFooterComponent={CheckInFooter}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Ionicons
@@ -713,6 +776,54 @@ const styles = StyleSheet.create({
   addBtnText: {
     color: "#fff",
     fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+  },
+});
+
+const checkInStyles = StyleSheet.create({
+  footer: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  iconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: {
+    fontSize: 14,
+    fontFamily: "Inter_600SemiBold",
+  },
+  sub: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    marginTop: 1,
+  },
+  btn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    minWidth: 80,
+    alignItems: "center",
+  },
+  btnText: {
+    color: "#fff",
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
   },
 });

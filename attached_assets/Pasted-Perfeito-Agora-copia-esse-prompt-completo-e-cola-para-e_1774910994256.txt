@@ -1,0 +1,129 @@
+Perfeito. Agora copia esse prompt completo e cola para ele:
+
+
+I need you to build a personal routine and goals tracking app called Bússola. Here is the complete spec:
+Tech stack:
+
+React Native + Expo
+Supabase (already configured) for database
+OpenAI API (GPT-4o) for AI mentor feature
+Expo Notifications for daily reminders
+Language: Portuguese (Brazil)
+
+The app has 4 main tabs:
+
+Tab 1 — Check-in (today's date as title)
+Organized in collapsible sections. All yes/no fields must be tappable toggle buttons (not text input). Fields:
+FITNESS section:
+
+Treinou hoje? (boolean toggle)
+Dormiu 7h? (boolean toggle)
+Alimentação (tappable section that expands to show 5 boolean toggles):
+
+Pré-treino dentro da dieta?
+Café da manhã dentro da dieta?
+Almoço dentro da dieta?
+Lanche da tarde dentro da dieta?
+Janta dentro da dieta?
+
+
+
+TRABALHO section:
+
+Nível de energia no trabalho hoje (number input 1-10, shown as a slider)
+Principal avanço do dia (text input)
+
+CONHECIMENTO section:
+
+Leu notícias hoje? (boolean toggle)
+Leu 10 páginas do livro? (boolean toggle)
+Praticou inglês hoje? (boolean toggle)
+
+MARCA PESSOAL section:
+
+Fez post no LinkedIn hoje? (boolean toggle)
+
+FINANCEIRO section (show only on last day of month):
+
+Quanto guardou esse mês? (number input in R$)
+Saldo total atual (number input in R$)
+
+SAÚDE section (show only on last day of month):
+
+Realizou consulta ou exame? (boolean toggle)
+Tratamento do estômago em dia? (boolean toggle)
+
+PROJETOS À PARTE section (show only on last day of month):
+
+Trabalhou em algum projeto? (boolean toggle)
+Qual projeto e o que avançou? (text input)
+
+At the bottom: "Palavra do dia" text input + big "Salvar check-in" button that saves to Supabase table checkins.
+
+Tab 2 — Histórico
+Two sub-tabs:
+QUANTITATIVO:
+
+Period filter: 7 days / 30 days / 3 months / year
+Show metrics as cards: dias treinados, % refeições na dieta, % noites com 7h sono, posts no LinkedIn, dias lendo, dias praticando inglês
+Data comes from checkins table filtered by selected period
+
+QUALITATIVO:
+
+Chronological feed showing: AI mentor feedback messages + free text entries from check-ins (avanços do trabalho, projetos)
+Works like a diary/journal
+
+
+Tab 3 — Metas
+Four sub-tabs: Resumo / Fitness / Trabalho / Outras
+RESUMO tab: shows all goals grouped by status — "Em dia" (green), "Atenção" (amber), "Pendente" (red). Each goal shows a progress bar and current vs target value.
+FITNESS tab:
+
+Treinos por semana: progress bar, target 5-6x, calculated from checkins
+Refeições na dieta: weekly %, target 80%, calculated from checkins
+Sono 7h: weekly count, calculated from checkins
+
+TRABALHO tab:
+
+Energy level trend (average from last 7 days)
+Milestones as checkable items: "Onboarding concluído (Mar)", "Review acima da média (Jun)", "Promoção (Dez)"
+
+OUTRAS tab:
+
+Financeiro: progress bar R$25.000 atual → R$60.000 meta, plus monthly savings goal R$3k
+Inglês: days practiced this week (target 3x)
+Marca pessoal: posts this week (target 3x) + monthly follower count input
+Saúde: milestone checkboxes for plano de saúde + consultas
+Projetos à parte: last entry this month
+
+
+Tab 4 — Mentor IA
+
+Chat interface in Portuguese with OpenAI GPT-4o
+The AI has access to the last 30 days of check-ins from Supabase to give context-aware responses
+System prompt (in Portuguese): the AI acts as a personal mentor named "Bússola" that knows the user's goals and daily habits, identifies patterns, gives honest feedback, and works as a personal diary guide
+After each check-in is saved, automatically generate a short AI feedback (3-5 lines) and save it to reflexoes table
+Show past AI messages in the Histórico qualitativo tab
+
+
+Notifications:
+
+Daily push notification every morning at 8am: "Bom dia! Hora de registrar seu check-in de ontem."
+
+
+Settings (gear icon on header):
+
+Edit goals (name, frequency, target value, unit)
+Edit notification time
+Input current LinkedIn followers count (monthly)
+View/edit milestones
+
+
+Database tables already exist in Supabase:
+
+checkins — all daily check-in fields
+metas — goals with area, titulo, tipo_resposta, frequencia, valor_alvo, valor_atual, unidade
+milestones — linked to metas, with titulo, prazo, concluido
+reflexoes — AI feedback and reflections, with tipo, data, respostas (jsonb)
+
+Please start by setting up the project structure, installing all necessary dependencies, and building Tab 1 (Check-in) first. Show me when it's ready to test on Expo Go.

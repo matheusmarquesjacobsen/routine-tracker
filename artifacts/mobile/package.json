@@ -56,7 +56,10 @@
     "zod-validation-error": "^3.4.0"
   },
   "dependencies": {
+    "@react-native-community/slider": "^5.0.1",
     "@supabase/supabase-js": "^2.100.1",
+    "expo-notifications": "^0.32.16",
+    "openai": "^6.33.0",
     "react-native-url-polyfill": "^3.0.0"
   }
 }

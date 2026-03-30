@@ -1,829 +1,772 @@
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import * as Haptics from "expo-haptics";
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import {
-  ActivityIndicator,
-  Animated,
-  FlatList,
-  Keyboard,
+  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
-  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
   useColorScheme,
+  ActivityIndicator,
 } from "react-native";
+import Slider from "@react-native-community/slider";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
-import { useJournal } from "@/context/JournalContext";
-import { Task, useRoutine } from "@/context/RoutineContext";
-
-type TimeOfDay = "morning" | "afternoon" | "evening" | "anytime";
-
-const TIME_LABELS: Record<TimeOfDay, string> = {
-  morning: "Morning",
-  afternoon: "Afternoon",
-  evening: "Evening",
-  anytime: "Anytime",
-};
+import { useCheckin, isLastDayOfMonth } from "@/context/CheckinContext";
 
 type FeatherName = ComponentProps<typeof Feather>["name"];
 
-const TIME_ICONS: Record<TimeOfDay, FeatherName> = {
-  morning: "sunrise",
-  afternoon: "sun",
-  evening: "moon",
-  anytime: "clock",
-};
-
-function TaskItem({
-  task,
-  colors,
-  onToggle,
-  onDelete,
-}: {
-  task: Task;
-  colors: typeof Colors.light;
-  onToggle: () => void;
-  onDelete: () => void;
-}) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const checkAnim = useRef(new Animated.Value(task.completed ? 1 : 0)).current;
-
-  const handleToggle = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Animated.sequence([
-      Animated.timing(scaleAnim, {
-        toValue: 0.96,
-        duration: 80,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-    ]).start();
-    Animated.timing(checkAnim, {
-      toValue: task.completed ? 0 : 1,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
-    onToggle();
-  };
-
-  const checkScale = checkAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 1],
-  });
-
-  return (
-    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-      <Pressable
-        onPress={handleToggle}
-        style={[
-          styles.taskCard,
-          {
-            backgroundColor: colors.surface,
-            borderColor: task.completed ? colors.success + "40" : colors.border,
-            shadowColor: colors.shadow,
-          },
-        ]}
-        testID={`task-${task.id}`}
-      >
-        <View
-          style={[
-            styles.checkbox,
-            {
-              borderColor: task.completed ? colors.success : colors.border,
-              backgroundColor: task.completed
-                ? colors.success
-                : "transparent",
-            },
-          ]}
-        >
-          <Animated.View style={{ transform: [{ scale: checkScale }] }}>
-            <Feather name="check" size={14} color="#fff" />
-          </Animated.View>
-        </View>
-
-        <View style={styles.taskContent}>
-          <Text
-            style={[
-              styles.taskTitle,
-              {
-                color: task.completed ? colors.textMuted : colors.text,
-                textDecorationLine: task.completed ? "line-through" : "none",
-              },
-            ]}
-            numberOfLines={1}
-          >
-            {task.title}
-          </Text>
-          {task.description ? (
-            <Text
-              style={[styles.taskDesc, { color: colors.textSecondary }]}
-              numberOfLines={1}
-            >
-              {task.description}
-            </Text>
-          ) : null}
-        </View>
-
-        <TouchableOpacity
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            onDelete();
-          }}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          testID={`delete-${task.id}`}
-        >
-          <Feather name="trash-2" size={16} color={colors.textMuted} />
-        </TouchableOpacity>
-      </Pressable>
-    </Animated.View>
-  );
+function localTodayLabel(): string {
+  const d = new Date();
+  const weekdays = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  const months = [
+    "jan", "fev", "mar", "abr", "mai", "jun",
+    "jul", "ago", "set", "out", "nov", "dez",
+  ];
+  return `${weekdays[d.getDay()]}, ${d.getDate()} de ${months[d.getMonth()]}`;
 }
 
 function SectionHeader({
-  timeOfDay,
+  label,
+  icon,
   colors,
 }: {
-  timeOfDay: TimeOfDay;
+  label: string;
+  icon: FeatherName;
   colors: typeof Colors.light;
 }) {
   return (
-    <View style={styles.sectionHeader}>
-      <Feather
-        name={TIME_ICONS[timeOfDay]}
-        size={13}
-        color={colors.textMuted}
-      />
-      <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-        {TIME_LABELS[timeOfDay]}
-      </Text>
+    <View style={[sectionStyles.header, { borderBottomColor: colors.border }]}>
+      <View style={[sectionStyles.iconWrap, { backgroundColor: colors.tint + "1A" }]}>
+        <Feather name={icon} size={14} color={colors.tint} />
+      </View>
+      <Text style={[sectionStyles.label, { color: colors.tint }]}>{label}</Text>
     </View>
   );
 }
 
-function AddTaskModal({
-  visible,
-  colors,
-  onClose,
-  onAdd,
-}: {
-  visible: boolean;
-  colors: typeof Colors.light;
-  onClose: () => void;
-  onAdd: (task: Omit<Task, "id" | "completed" | "order">) => void;
-}) {
-  const [title, setTitle] = useState("");
-  const [desc, setDesc] = useState("");
-  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("morning");
-  const insets = useSafeAreaInsets();
+const sectionStyles = StyleSheet.create({
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 14,
+    marginHorizontal: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 4,
+  },
+  iconWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  label: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+});
 
-  const handleAdd = () => {
-    if (!title.trim()) return;
-    onAdd({ title: title.trim(), description: desc.trim() || undefined, timeOfDay });
-    setTitle("");
-    setDesc("");
-    setTimeOfDay("morning");
-    onClose();
+function BoolToggle({
+  label,
+  value,
+  onChange,
+  colors,
+}: {
+  label: string;
+  value: boolean | null;
+  onChange: (v: boolean | null) => void;
+  colors: typeof Colors.light;
+}) {
+  const handleSim = () => {
+    Haptics.selectionAsync();
+    onChange(value === true ? null : true);
+  };
+  const handleNao = () => {
+    Haptics.selectionAsync();
+    onChange(value === false ? null : false);
   };
 
-  const times: TimeOfDay[] = ["morning", "afternoon", "evening", "anytime"];
-
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <View
+    <View style={toggleStyles.row}>
+      <Text style={[toggleStyles.label, { color: colors.text }]} numberOfLines={2}>
+        {label}
+      </Text>
+      <View style={toggleStyles.btnGroup}>
+        <TouchableOpacity
+          onPress={handleSim}
           style={[
-            styles.modalContainer,
-            {
-              backgroundColor: colors.background,
-              paddingBottom: insets.bottom + 20,
-            },
+            toggleStyles.btn,
+            toggleStyles.simBtn,
+            value === true
+              ? { backgroundColor: colors.success, borderColor: colors.success }
+              : { borderColor: colors.border },
           ]}
         >
-          <View
-            style={[styles.modalHandle, { backgroundColor: colors.border }]}
-          />
-          <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>
-              New task
-            </Text>
-            <TouchableOpacity onPress={onClose} testID="close-modal">
-              <Feather name="x" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          <TextInput
+          <Text
             style={[
-              styles.input,
-              {
-                color: colors.text,
-                backgroundColor: colors.surfaceSecondary,
-                borderColor: colors.border,
-              },
-            ]}
-            placeholder="Task title"
-            placeholderTextColor={colors.textMuted}
-            value={title}
-            onChangeText={setTitle}
-            autoFocus
-            returnKeyType="next"
-            testID="task-title-input"
-          />
-
-          <TextInput
-            style={[
-              styles.input,
-              styles.inputDesc,
-              {
-                color: colors.text,
-                backgroundColor: colors.surfaceSecondary,
-                borderColor: colors.border,
-              },
-            ]}
-            placeholder="Description (optional)"
-            placeholderTextColor={colors.textMuted}
-            value={desc}
-            onChangeText={setDesc}
-            returnKeyType="done"
-            onSubmitEditing={() => Keyboard.dismiss()}
-          />
-
-          <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-            Time of day
-          </Text>
-          <View style={styles.timeRow}>
-            {times.map((t) => (
-              <TouchableOpacity
-                key={t}
-                onPress={() => setTimeOfDay(t)}
-                style={[
-                  styles.timeChip,
-                  {
-                    backgroundColor:
-                      timeOfDay === t
-                        ? colors.tint
-                        : colors.surfaceSecondary,
-                    borderColor:
-                      timeOfDay === t ? colors.tint : colors.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.timeChipText,
-                    {
-                      color: timeOfDay === t ? "#fff" : colors.textSecondary,
-                    },
-                  ]}
-                >
-                  {TIME_LABELS[t]}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <TouchableOpacity
-            style={[
-              styles.addBtn,
-              {
-                backgroundColor: title.trim() ? colors.tint : colors.border,
-              },
-            ]}
-            onPress={handleAdd}
-            disabled={!title.trim()}
-            testID="confirm-add-task"
-          >
-            <Text style={styles.addBtnText}>Add task</Text>
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
-
-export default function TodayScreen() {
-  const colorScheme = useColorScheme();
-  const colors = Colors[colorScheme === "dark" ? "dark" : "light"];
-  const { tasks, todayCompleted, todayTotal, toggleTask, deleteTask, addTask } =
-    useRoutine();
-  const { saveCheckIn, todayCheckIn } = useJournal();
-  const insets = useSafeAreaInsets();
-  const [showAdd, setShowAdd] = useState(false);
-  const [checkingIn, setCheckingIn] = useState(false);
-
-  const progress = todayTotal > 0 ? todayCompleted / todayTotal : 0;
-  const progressAnim = useRef(new Animated.Value(progress)).current;
-
-  React.useEffect(() => {
-    Animated.timing(progressAnim, {
-      toValue: progress,
-      duration: 400,
-      useNativeDriver: false,
-    }).start();
-  }, [progress]);
-
-  const grouped = React.useMemo(() => {
-    const order: TimeOfDay[] = ["morning", "afternoon", "evening", "anytime"];
-    const map: Partial<Record<TimeOfDay, Task[]>> = {};
-    for (const t of order) {
-      const items = tasks.filter((task) => task.timeOfDay === t);
-      if (items.length > 0) map[t] = items;
-    }
-    return map;
-  }, [tasks]);
-
-  type SectionItem =
-    | { type: "header"; timeOfDay: TimeOfDay }
-    | { type: "task"; task: Task };
-
-  const sections: SectionItem[] = React.useMemo(() => {
-      const order: TimeOfDay[] = ["morning", "afternoon", "evening", "anytime"];
-      const result: SectionItem[] = [];
-      for (const t of order) {
-        const items = grouped[t];
-        if (items && items.length > 0) {
-          result.push({ type: "header", timeOfDay: t });
-          for (const task of items) {
-            result.push({ type: "task", task });
-          }
-        }
-      }
-      return result;
-    }, [grouped]);
-
-  const handleCheckIn = async () => {
-    if (checkingIn) return;
-    setCheckingIn(true);
-    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await saveCheckIn(todayCompleted, todayTotal);
-    setCheckingIn(false);
-  };
-
-  const today = new Date();
-  const dateStr = today.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
-
-  const isCheckInCurrent =
-    todayCheckIn !== null &&
-    todayCheckIn.completed_count === todayCompleted &&
-    todayCheckIn.total_count === todayTotal;
-
-  const isWeb = Platform.OS === "web";
-
-  const CheckInFooter = (
-    <View
-      style={[
-        checkInStyles.footer,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          marginBottom: isWeb ? 34 + 84 : insets.bottom + 100,
-        },
-      ]}
-    >
-      <View style={checkInStyles.row}>
-        <View style={[checkInStyles.iconWrap, { backgroundColor: colors.tint + "18" }]}>
-          <Feather name="cloud" size={16} color={colors.tint} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[checkInStyles.title, { color: colors.text }]}>
-            {isCheckInCurrent ? "Check-in saved" : "Save today's check-in"}
-          </Text>
-          <Text style={[checkInStyles.sub, { color: colors.textMuted }]}>
-            {isCheckInCurrent
-              ? `${todayCompleted}/${todayTotal} tasks synced to Supabase`
-              : "Sync your progress to the cloud"}
-          </Text>
-        </View>
-        {isCheckInCurrent ? (
-          <Feather name="check-circle" size={20} color={colors.success} />
-        ) : (
-          <TouchableOpacity
-            onPress={handleCheckIn}
-            disabled={checkingIn || todayTotal === 0}
-            style={[
-              checkInStyles.btn,
-              {
-                backgroundColor:
-                  todayTotal === 0 ? colors.surfaceSecondary : colors.tint,
-              },
+              toggleStyles.btnText,
+              { color: value === true ? "#fff" : colors.textMuted },
             ]}
           >
-            {checkingIn ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <Text style={checkInStyles.btnText}>Check in</Text>
-            )}
-          </TouchableOpacity>
-        )}
-      </View>
-    </View>
-  );
-
-  return (
-    <View
-      style={[styles.container, { backgroundColor: colors.background }]}
-    >
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: isWeb ? 67 : insets.top + 12,
-            borderBottomColor: colors.border,
-            backgroundColor: colors.background,
-          },
-        ]}
-      >
-        <View>
-          <Text style={[styles.dateText, { color: colors.textMuted }]}>
-            {dateStr}
+            Sim
           </Text>
-          <Text style={[styles.headerTitle, { color: colors.text }]}>
-            Today
-          </Text>
-        </View>
+        </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            setShowAdd(true);
-          }}
-          style={[styles.addButton, { backgroundColor: colors.tint }]}
-          testID="add-task-button"
+          onPress={handleNao}
+          style={[
+            toggleStyles.btn,
+            toggleStyles.naoBtn,
+            value === false
+              ? { backgroundColor: colors.danger, borderColor: colors.danger }
+              : { borderColor: colors.border },
+          ]}
         >
-          <Feather name="plus" size={20} color="#fff" />
+          <Text
+            style={[
+              toggleStyles.btnText,
+              { color: value === false ? "#fff" : colors.textMuted },
+            ]}
+          >
+            Não
+          </Text>
         </TouchableOpacity>
       </View>
-
-      <View
-        style={[
-          styles.progressSection,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-            shadowColor: colors.shadow,
-          },
-        ]}
-      >
-        <View style={styles.progressTop}>
-          <Text style={[styles.progressLabel, { color: colors.textSecondary }]}>
-            Completed
-          </Text>
-          <Text style={[styles.progressCount, { color: colors.text }]}>
-            {todayCompleted}
-            <Text style={{ color: colors.textMuted }}>/{todayTotal}</Text>
-          </Text>
-        </View>
-        <View
-          style={[styles.progressBar, { backgroundColor: colors.surfaceSecondary }]}
-        >
-          <Animated.View
-            style={[
-              styles.progressFill,
-              {
-                backgroundColor:
-                  progress === 1 ? colors.success : colors.tint,
-                width: progressAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["0%", "100%"],
-                }),
-              },
-            ]}
-          />
-        </View>
-        {progress === 1 && todayTotal > 0 && (
-          <Text style={[styles.doneText, { color: colors.success }]}>
-            All done today!
-          </Text>
-        )}
-      </View>
-
-      <FlatList
-        data={sections}
-        keyExtractor={(item, i) =>
-          item.type === "header" ? `h-${item.timeOfDay}` : `t-${item.task.id}`
-        }
-        renderItem={({ item }) => {
-          if (item.type === "header") {
-            return (
-              <SectionHeader timeOfDay={item.timeOfDay} colors={colors} />
-            );
-          }
-          return (
-            <TaskItem
-              task={item.task}
-              colors={colors}
-              onToggle={() => toggleTask(item.task.id)}
-              onDelete={() => deleteTask(item.task.id)}
-            />
-          );
-        }}
-        contentContainerStyle={styles.list}
-        ListFooterComponent={CheckInFooter}
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Ionicons
-              name="checkmark-circle-outline"
-              size={48}
-              color={colors.textMuted}
-            />
-            <Text style={[styles.emptyTitle, { color: colors.textSecondary }]}>
-              No tasks yet
-            </Text>
-            <Text style={[styles.emptyDesc, { color: colors.textMuted }]}>
-              Tap + to add your first routine task
-            </Text>
-          </View>
-        }
-        scrollEnabled={sections.length > 0}
-        showsVerticalScrollIndicator={false}
-      />
-
-      <AddTaskModal
-        visible={showAdd}
-        colors={colors}
-        onClose={() => setShowAdd(false)}
-        onAdd={addTask}
-      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+const toggleStyles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 12,
   },
+  label: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    lineHeight: 20,
+  },
+  btnGroup: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  btn: {
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    minWidth: 54,
+    alignItems: "center",
+  },
+  simBtn: {},
+  naoBtn: {},
+  btnText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
+});
+
+function CollapsibleAlimentacao({
+  form,
+  setField,
+  colors,
+}: {
+  form: ReturnType<typeof useCheckin>["form"];
+  setField: ReturnType<typeof useCheckin>["setField"];
+  colors: typeof Colors.light;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const totalSim = [
+    form.pre_treino_dieta,
+    form.cafe_dieta,
+    form.almoco_dieta,
+    form.lanche_dieta,
+    form.janta_dieta,
+  ].filter((v) => v === true).length;
+
+  const answered = [
+    form.pre_treino_dieta,
+    form.cafe_dieta,
+    form.almoco_dieta,
+    form.lanche_dieta,
+    form.janta_dieta,
+  ].some((v) => v !== null);
+
+  return (
+    <View>
+      <TouchableOpacity
+        onPress={() => {
+          Haptics.selectionAsync();
+          setOpen(!open);
+        }}
+        style={[collapseStyles.header, { borderColor: colors.border, backgroundColor: colors.surface }]}
+      >
+        <View style={collapseStyles.left}>
+          <Feather name="utensils" size={14} color={colors.textSecondary} />
+          <Text style={[collapseStyles.title, { color: colors.text }]}>Alimentação</Text>
+        </View>
+        <View style={collapseStyles.right}>
+          {answered && (
+            <View style={[collapseStyles.badge, { backgroundColor: colors.success + "22" }]}>
+              <Text style={[collapseStyles.badgeText, { color: colors.success }]}>
+                {totalSim}/5
+              </Text>
+            </View>
+          )}
+          <Feather
+            name={open ? "chevron-up" : "chevron-down"}
+            size={16}
+            color={colors.textMuted}
+          />
+        </View>
+      </TouchableOpacity>
+      {open && (
+        <View style={[collapseStyles.body, { backgroundColor: colors.surfaceSecondary }]}>
+          <BoolToggle
+            label="Pré-treino dentro da dieta?"
+            value={form.pre_treino_dieta}
+            onChange={(v) => setField("pre_treino_dieta", v)}
+            colors={colors}
+          />
+          <BoolToggle
+            label="Café da manhã dentro da dieta?"
+            value={form.cafe_dieta}
+            onChange={(v) => setField("cafe_dieta", v)}
+            colors={colors}
+          />
+          <BoolToggle
+            label="Almoço dentro da dieta?"
+            value={form.almoco_dieta}
+            onChange={(v) => setField("almoco_dieta", v)}
+            colors={colors}
+          />
+          <BoolToggle
+            label="Lanche da tarde dentro da dieta?"
+            value={form.lanche_dieta}
+            onChange={(v) => setField("lanche_dieta", v)}
+            colors={colors}
+          />
+          <BoolToggle
+            label="Janta dentro da dieta?"
+            value={form.janta_dieta}
+            onChange={(v) => setField("janta_dieta", v)}
+            colors={colors}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const collapseStyles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginHorizontal: 16,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginVertical: 4,
+  },
+  left: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  right: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  title: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+  },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontFamily: "Inter_700Bold",
+  },
+  body: {
+    marginHorizontal: 16,
+    borderRadius: 10,
+    marginBottom: 4,
+    overflow: "hidden",
+  },
+});
+
+function EnergiaSlider({
+  value,
+  onChange,
+  colors,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  colors: typeof Colors.light;
+}) {
+  const energyColor =
+    value >= 8 ? colors.success : value >= 5 ? colors.tint : colors.danger;
+
+  return (
+    <View style={sliderStyles.container}>
+      <View style={sliderStyles.row}>
+        <Text style={[sliderStyles.label, { color: colors.text }]}>
+          Nível de energia no trabalho
+        </Text>
+        <View style={[sliderStyles.valueBadge, { backgroundColor: energyColor + "22" }]}>
+          <Text style={[sliderStyles.value, { color: energyColor }]}>{value}</Text>
+        </View>
+      </View>
+      <Slider
+        style={sliderStyles.slider}
+        minimumValue={1}
+        maximumValue={10}
+        step={1}
+        value={value}
+        onValueChange={(v) => onChange(Math.round(v))}
+        minimumTrackTintColor={colors.tint}
+        maximumTrackTintColor={colors.border}
+        thumbTintColor={colors.tint}
+      />
+      <View style={sliderStyles.labels}>
+        <Text style={[sliderStyles.minLabel, { color: colors.textMuted }]}>1 — Baixo</Text>
+        <Text style={[sliderStyles.maxLabel, { color: colors.textMuted }]}>10 — Alto</Text>
+      </View>
+    </View>
+  );
+}
+
+const sliderStyles = StyleSheet.create({
+  container: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  label: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    flex: 1,
+  },
+  valueBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    minWidth: 40,
+    alignItems: "center",
+  },
+  value: {
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
+  },
+  slider: {
+    width: "100%",
+    height: 40,
+  },
+  labels: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: -8,
+  },
+  minLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+  },
+  maxLabel: {
+    fontSize: 11,
+    fontFamily: "Inter_400Regular",
+  },
+});
+
+function TextRow({
+  label,
+  value,
+  onChange,
+  placeholder,
+  multiline,
+  keyboardType,
+  colors,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  keyboardType?: "default" | "numeric" | "decimal-pad";
+  colors: typeof Colors.light;
+}) {
+  return (
+    <View style={textRowStyles.container}>
+      <Text style={[textRowStyles.label, { color: colors.text }]}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder ?? ""}
+        placeholderTextColor={colors.textMuted}
+        multiline={multiline}
+        keyboardType={keyboardType ?? "default"}
+        style={[
+          textRowStyles.input,
+          multiline && textRowStyles.multiline,
+          { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
+        ]}
+        textAlignVertical={multiline ? "top" : "center"}
+      />
+    </View>
+  );
+}
+
+const textRowStyles = StyleSheet.create({
+  container: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  label: {
+    fontSize: 14,
+    fontFamily: "Inter_500Medium",
+    marginBottom: 6,
+  },
+  input: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+  },
+  multiline: {
+    minHeight: 80,
+    lineHeight: 20,
+  },
+});
+
+function Divider({ colors }: { colors: typeof Colors.light }) {
+  return (
+    <View
+      style={{
+        height: StyleSheet.hairlineWidth,
+        backgroundColor: colors.border,
+        marginHorizontal: 16,
+      }}
+    />
+  );
+}
+
+export default function CheckinScreen() {
+  const colorScheme = useColorScheme();
+  const colors = Colors[colorScheme === "dark" ? "dark" : "light"];
+  const insets = useSafeAreaInsets();
+  const { form, setField, isSaving, savedToday, error, save } = useCheckin();
+  const isLastDay = isLastDayOfMonth();
+  const isWeb = Platform.OS === "web";
+
+  const handleSave = async () => {
+    const result = await save();
+    if (result.success) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } else {
+      Alert.alert("Erro ao salvar", error ?? "Tente novamente.");
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.flex, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: isWeb ? 64 : insets.top + 16, paddingBottom: insets.bottom + 120 },
+        ]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={[styles.dateText, { color: colors.textMuted }]}>
+              {localTodayLabel()}
+            </Text>
+            <Text style={[styles.screenTitle, { color: colors.text }]}>
+              Check-in
+            </Text>
+          </View>
+          {savedToday && (
+            <View style={[styles.savedBadge, { backgroundColor: colors.success + "22" }]}>
+              <Feather name="check-circle" size={14} color={colors.success} />
+              <Text style={[styles.savedText, { color: colors.success }]}>Salvo</Text>
+            </View>
+          )}
+        </View>
+
+        {/* ── FITNESS ─────────────────────────────── */}
+        <SectionHeader label="Fitness" icon="activity" colors={colors} />
+        <BoolToggle
+          label="Treinou hoje?"
+          value={form.treinou}
+          onChange={(v) => setField("treinou", v)}
+          colors={colors}
+        />
+        <Divider colors={colors} />
+        <BoolToggle
+          label="Dormiu 7h?"
+          value={form.dormiu_7h}
+          onChange={(v) => setField("dormiu_7h", v)}
+          colors={colors}
+        />
+        <Divider colors={colors} />
+        <View style={{ paddingVertical: 4 }}>
+          <CollapsibleAlimentacao form={form} setField={setField} colors={colors} />
+        </View>
+
+        {/* ── TRABALHO ─────────────────────────────── */}
+        <SectionHeader label="Trabalho" icon="briefcase" colors={colors} />
+        <EnergiaSlider
+          value={form.energia_trabalho ?? 5}
+          onChange={(v) => setField("energia_trabalho", v)}
+          colors={colors}
+        />
+        <Divider colors={colors} />
+        <TextRow
+          label="Principal avanço do dia"
+          value={form.avanco_dia ?? ""}
+          onChange={(v) => setField("avanco_dia", v || null)}
+          placeholder="O que foi conquistado hoje?"
+          multiline
+          colors={colors}
+        />
+
+        {/* ── CONHECIMENTO ─────────────────────────── */}
+        <SectionHeader label="Conhecimento" icon="book-open" colors={colors} />
+        <BoolToggle
+          label="Leu notícias hoje?"
+          value={form.leu_noticias}
+          onChange={(v) => setField("leu_noticias", v)}
+          colors={colors}
+        />
+        <Divider colors={colors} />
+        <BoolToggle
+          label="Leu 10 páginas do livro?"
+          value={form.leu_10_paginas}
+          onChange={(v) => setField("leu_10_paginas", v)}
+          colors={colors}
+        />
+        <Divider colors={colors} />
+        <BoolToggle
+          label="Praticou inglês hoje?"
+          value={form.praticou_ingles}
+          onChange={(v) => setField("praticou_ingles", v)}
+          colors={colors}
+        />
+
+        {/* ── MARCA PESSOAL ─────────────────────────── */}
+        <SectionHeader label="Marca Pessoal" icon="linkedin" colors={colors} />
+        <BoolToggle
+          label="Fez post no LinkedIn hoje?"
+          value={form.post_linkedin}
+          onChange={(v) => setField("post_linkedin", v)}
+          colors={colors}
+        />
+
+        {/* ── FINANCEIRO (último dia do mês) ─────────── */}
+        {isLastDay && (
+          <>
+            <SectionHeader label="Financeiro" icon="dollar-sign" colors={colors} />
+            <TextRow
+              label="Quanto guardou esse mês? (R$)"
+              value={form.poupanca_mes != null ? String(form.poupanca_mes) : ""}
+              onChange={(v) => setField("poupanca_mes", v ? Number(v) : null)}
+              placeholder="0,00"
+              keyboardType="decimal-pad"
+              colors={colors}
+            />
+            <Divider colors={colors} />
+            <TextRow
+              label="Saldo total atual (R$)"
+              value={form.saldo_total != null ? String(form.saldo_total) : ""}
+              onChange={(v) => setField("saldo_total", v ? Number(v) : null)}
+              placeholder="0,00"
+              keyboardType="decimal-pad"
+              colors={colors}
+            />
+          </>
+        )}
+
+        {/* ── SAÚDE (último dia do mês) ─────────────── */}
+        {isLastDay && (
+          <>
+            <SectionHeader label="Saúde" icon="heart" colors={colors} />
+            <BoolToggle
+              label="Realizou consulta ou exame?"
+              value={form.realizou_consulta}
+              onChange={(v) => setField("realizou_consulta", v)}
+              colors={colors}
+            />
+            <Divider colors={colors} />
+            <BoolToggle
+              label="Tratamento do estômago em dia?"
+              value={form.tratamento_estomago}
+              onChange={(v) => setField("tratamento_estomago", v)}
+              colors={colors}
+            />
+          </>
+        )}
+
+        {/* ── PROJETOS À PARTE (último dia do mês) ──── */}
+        {isLastDay && (
+          <>
+            <SectionHeader label="Projetos à Parte" icon="layers" colors={colors} />
+            <BoolToggle
+              label="Trabalhou em algum projeto?"
+              value={form.trabalhou_projeto}
+              onChange={(v) => setField("trabalhou_projeto", v)}
+              colors={colors}
+            />
+            <Divider colors={colors} />
+            <TextRow
+              label="Qual projeto e o que avançou?"
+              value={form.qual_projeto ?? ""}
+              onChange={(v) => setField("qual_projeto", v || null)}
+              placeholder="Descreva o projeto e o progresso..."
+              multiline
+              colors={colors}
+            />
+          </>
+        )}
+
+        {/* ── PALAVRA DO DIA ────────────────────────── */}
+        <View
+          style={[
+            wordStyles.container,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[wordStyles.label, { color: colors.text }]}>
+            💬 Palavra do dia
+          </Text>
+          <TextInput
+            value={form.palavra_do_dia ?? ""}
+            onChangeText={(v) => setField("palavra_do_dia", v || null)}
+            placeholder="Uma palavra ou frase que resume o seu dia..."
+            placeholderTextColor={colors.textMuted}
+            style={[wordStyles.input, { color: colors.text }]}
+          />
+        </View>
+
+        {/* ── SALVAR ────────────────────────────────── */}
+        <TouchableOpacity
+          onPress={handleSave}
+          disabled={isSaving}
+          style={[styles.saveBtn, { backgroundColor: colors.tint }]}
+        >
+          {isSaving ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <>
+              <Feather name="save" size={18} color="#fff" />
+              <Text style={styles.saveBtnText}>
+                {savedToday ? "Atualizar check-in" : "Salvar check-in"}
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const wordStyles = StyleSheet.create({
+  container: {
+    marginHorizontal: 16,
+    marginTop: 20,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 16,
+  },
+  label: {
+    fontSize: 15,
+    fontFamily: "Inter_600SemiBold",
+    marginBottom: 10,
+  },
+  input: {
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 22,
+    paddingVertical: 4,
+  },
+});
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  scroll: { flexGrow: 1 },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
   },
   dateText: {
     fontSize: 13,
     fontFamily: "Inter_400Regular",
     marginBottom: 2,
   },
-  headerTitle: {
-    fontSize: 28,
+  screenTitle: {
+    fontSize: 32,
     fontFamily: "Inter_700Bold",
     letterSpacing: -0.5,
   },
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  savedBadge: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginTop: 8,
   },
-  progressSection: {
+  savedText: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
+  saveBtn: {
     marginHorizontal: 16,
-    marginTop: 16,
-    marginBottom: 8,
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  progressTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "baseline",
-    marginBottom: 10,
-  },
-  progressLabel: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-  },
-  progressCount: {
-    fontSize: 22,
-    fontFamily: "Inter_700Bold",
-  },
-  progressBar: {
-    height: 6,
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: 6,
-    borderRadius: 3,
-  },
-  doneText: {
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-    marginTop: 8,
-    textAlign: "center",
-  },
-  list: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 16,
-    marginBottom: 8,
-    paddingHorizontal: 4,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
-  },
-  taskCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 8,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 2,
-    elevation: 1,
-    gap: 12,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  taskContent: {
-    flex: 1,
-  },
-  taskTitle: {
-    fontSize: 15,
-    fontFamily: "Inter_500Medium",
-    marginBottom: 1,
-  },
-  taskDesc: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-  },
-  emptyState: {
-    alignItems: "center",
-    paddingVertical: 60,
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-    marginTop: 8,
-  },
-  emptyDesc: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-  },
-  /* modal */
-  modalContainer: {
-    flex: 1,
-    padding: 20,
-    paddingTop: 12,
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    alignSelf: "center",
-    marginBottom: 20,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontFamily: "Inter_700Bold",
-  },
-  input: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    fontFamily: "Inter_400Regular",
-    marginBottom: 12,
-  },
-  inputDesc: {
-    fontSize: 14,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-    marginBottom: 10,
-    marginTop: 4,
-  },
-  timeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginBottom: 24,
-  },
-  timeChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  timeChipText: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-  },
-  addBtn: {
+    marginTop: 24,
     borderRadius: 14,
     paddingVertical: 16,
-    alignItems: "center",
-  },
-  addBtnText: {
-    color: "#fff",
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-  },
-});
-
-const checkInStyles = StyleSheet.create({
-  footer: {
-    marginHorizontal: 16,
-    marginTop: 12,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-  },
-  iconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: "center",
     justifyContent: "center",
+    gap: 8,
   },
-  title: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-  },
-  sub: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    marginTop: 1,
-  },
-  btn: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    minWidth: 80,
-    alignItems: "center",
-  },
-  btnText: {
+  saveBtnText: {
     color: "#fff",
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    fontFamily: "Inter_700Bold",
   },
 });

@@ -1,3 +1,33 @@
+# Bússola — Personal Routine & Goals Tracker
+
+## Mobile App (artifacts/mobile)
+
+Expo mobile app built in Portuguese (Brazilian). Replaces the previous "Rotina" app.
+
+### App: Bússola
+- **4 tabs**: Check-in, Histórico, Metas, Mentor IA
+- **Stack**: React Native + Expo Router, Supabase, OpenAI GPT-4o (planned), expo-notifications
+- **Language**: Portuguese (Brazil)
+- **Color palette**: Navy blue (#2563EB) primary, amber accent
+
+### Supabase tables (user-managed schema)
+- `checkins` — daily check-in fields (treinou, dormiu_7h, alimentação, energia_trabalho, etc.)
+- `metas` — goals (area, titulo, tipo_resposta, frequencia, valor_alvo, valor_atual, unidade)
+- `milestones` — linked to metas (titulo, prazo, concluido)
+- `reflexoes` — AI feedback + reflections (tipo, data, respostas jsonb)
+
+### Env vars
+- `EXPO_PUBLIC_SUPABASE_URL` — Supabase project URL (stored as secret)
+- `EXPO_PUBLIC_SUPABASE_ANON_KEY` — Supabase anon key
+
+### Build status
+- Tab 1 (Check-in): Complete — all sections, boolean toggles, slider, conditional month-end sections, Supabase save
+- Tab 2 (Histórico): Stub
+- Tab 3 (Metas): Stub
+- Tab 4 (Mentor IA): Stub
+
+---
+
 # Workspace
 
 ## Overview

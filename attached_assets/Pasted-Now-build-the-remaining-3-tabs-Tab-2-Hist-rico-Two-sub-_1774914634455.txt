@@ -1,0 +1,21 @@
+Now build the remaining 3 tabs:
+Tab 2 — Histórico:
+Two sub-tabs at the top: "Quantitativo" and "Qualitativo"
+Quantitativo: period selector (7d / 30d / 3m / Ano) + metric cards showing: dias treinados, % refeições na dieta, % noites com 7h sono, posts no LinkedIn, dias lendo livro, dias praticando inglês. All data calculated from the checkins table in Supabase for the selected period.
+Qualitativo: chronological feed of entries — show AI feedback messages from reflexoes table + text entries (principal avanço do dia, projetos) from checkins. Looks like a diary/journal feed with date labels.
+Tab 3 — Metas:
+Use the data from metas and milestones tables in Supabase.
+Four sub-tabs: Resumo / Fitness / Trabalho / Outras
+Resumo: all goals grouped by status — Em dia (green), Atenção (amber), Pendente (red) — with progress bars.
+Fitness: treinos/semana (target 6), refeições na dieta % (target 80%), sono 7h/semana (target 7) — all calculated from checkins.
+Trabalho: average energy level last 7 days as a trend + 3 milestone checkboxes (Onboarding Mar / Review Jun / Promoção Dez) that update the milestones table when tapped.
+Outras: financeiro progress bar (R$25k atual → R$60k meta) + inglês days/week + LinkedIn posts/week + saúde milestone checkboxes.
+Tab 4 — Mentor IA:
+Chat interface in Portuguese. Connect to OpenAI GPT-4o API.
+
+Fetch last 30 days of checkins from Supabase and include as context in the system prompt
+System prompt: "Você é o Bússola, mentor pessoal do Matheus. Você tem acesso ao histórico de check-ins dele dos últimos 30 dias. Seu papel é identificar padrões, dar feedback honesto, celebrar conquistas e ajudar a manter o foco nas metas. Responda sempre em português, de forma direta e humana, como um mentor de confiança. Aqui estão os check-ins recentes: {checkins_data}"
+After every check-in is saved, auto-generate a short feedback (3-5 lines) and save to reflexoes table with tipo='feedback_ia'
+Show conversation history within the session
+
+I will provide the OpenAI API key separately. For now use a placeholder and show me the UI working.

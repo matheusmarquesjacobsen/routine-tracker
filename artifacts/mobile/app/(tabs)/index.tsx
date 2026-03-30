@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useCheckin, isLastDayOfMonth } from "@/context/CheckinContext";
+import { generateCheckinFeedback, fetchLast30DaysCheckins } from "@/lib/ai";
 
 type FeatherName = ComponentProps<typeof Feather>["name"];
 
@@ -451,6 +452,15 @@ export default function CheckinScreen() {
     const result = await save();
     if (result.success) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // Fire auto-feedback in the background (don't await — non-blocking)
+      fetchLast30DaysCheckins().then((recentCheckins) => {
+        const checkin = {
+          ...form,
+          id: result.id ?? "",
+          created_at: new Date().toISOString(),
+        };
+        generateCheckinFeedback(checkin, recentCheckins).catch(() => {});
+      }).catch(() => {});
     } else {
       Alert.alert("Erro ao salvar", error ?? "Tente novamente.");
     }

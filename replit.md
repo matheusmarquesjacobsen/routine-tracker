@@ -20,11 +20,24 @@ Expo mobile app built in Portuguese (Brazilian). Replaces the previous "Rotina" 
 - `EXPO_PUBLIC_SUPABASE_URL` — Supabase project URL (stored as secret)
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY` — Supabase anon key
 
+### Env vars (needed)
+- `EXPO_PUBLIC_OPENAI_API_KEY` — OpenAI key to enable Mentor IA (add when ready)
+
 ### Build status
-- Tab 1 (Check-in): Complete — all sections, boolean toggles, slider, conditional month-end sections, Supabase save
-- Tab 2 (Histórico): Stub
-- Tab 3 (Metas): Stub
-- Tab 4 (Mentor IA): Stub
+- Tab 1 (Check-in): Complete — all sections, single round toggles (green = yes), slider, conditional month-end sections, Supabase save, fires auto-feedback after save
+- Tab 2 (Histórico): Complete — Quantitativo (period selector + 6 metric cards from checkins), Qualitativo (diary feed of AI feedback + avanco_dia + qual_projeto)
+- Tab 3 (Metas): Complete — 4 sub-tabs: Resumo (all goals by status with progress bars), Fitness (7-day stats from checkins), Trabalho (energy avg + milestone checkboxes), Outras (financeiro/inglês/LinkedIn/saúde)
+- Tab 4 (Mentor IA): Complete — GPT-4o chat interface, loads past reflexoes on mount, saves replies to reflexoes table, degrades gracefully without API key
+
+### Key files
+- `app/(tabs)/index.tsx` — Check-in screen
+- `app/(tabs)/historico.tsx` — Histórico screen
+- `app/(tabs)/metas.tsx` — Metas screen
+- `app/(tabs)/mentor.tsx` — Mentor IA screen
+- `context/CheckinContext.tsx` — checkin form state + Supabase save
+- `lib/ai.ts` — OpenAI client, chatWithMentor, generateCheckinFeedback
+- `lib/supabase.ts` — Supabase client + TypeScript types
+- `constants/colors.ts` — navy blue palette
 
 ---
 

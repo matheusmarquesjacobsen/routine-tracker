@@ -1,4 +1,5 @@
 import { Feather, Ionicons } from "@expo/vector-icons";
+import type { ComponentProps } from "react";
 import * as Haptics from "expo-haptics";
 import React, { useRef, useState } from "react";
 import {
@@ -30,7 +31,9 @@ const TIME_LABELS: Record<TimeOfDay, string> = {
   anytime: "Anytime",
 };
 
-const TIME_ICONS: Record<TimeOfDay, string> = {
+type FeatherName = ComponentProps<typeof Feather>["name"];
+
+const TIME_ICONS: Record<TimeOfDay, FeatherName> = {
   morning: "sunrise",
   afternoon: "sun",
   evening: "moon",
@@ -156,7 +159,7 @@ function SectionHeader({
   return (
     <View style={styles.sectionHeader}>
       <Feather
-        name={TIME_ICONS[timeOfDay] as any}
+        name={TIME_ICONS[timeOfDay]}
         size={13}
         color={colors.textMuted}
       />
@@ -350,7 +353,7 @@ export default function TodayScreen() {
 
   const sections: SectionItem[] = React.useMemo(() => {
       const order: TimeOfDay[] = ["morning", "afternoon", "evening", "anytime"];
-      const result: any[] = [];
+      const result: SectionItem[] = [];
       for (const t of order) {
         const items = grouped[t];
         if (items && items.length > 0) {

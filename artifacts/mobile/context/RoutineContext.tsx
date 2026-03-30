@@ -17,7 +17,7 @@ export interface Task {
 }
 
 export interface DayRecord {
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD in local time
   completedCount: number;
   totalCount: number;
 }
@@ -26,8 +26,13 @@ const TASKS_KEY = "@rotina/tasks";
 const HISTORY_KEY = "@rotina/history";
 const LAST_RESET_KEY = "@rotina/last_reset";
 
-function todayString(): string {
-  return new Date().toISOString().split("T")[0];
+/** Returns today's date as a local-time YYYY-MM-DD string */
+function localTodayString(): string {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function generateId(): string {
@@ -88,7 +93,6 @@ interface RoutineContextType {
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
   resetToday: () => void;
-  reorderTasks: (from: number, to: number) => void;
 }
 
 const RoutineContext = createContext<RoutineContextType | undefined>(undefined);
@@ -108,37 +112,41 @@ export function RoutineProvider({ children }: { children: React.ReactNode }) {
         ]);
 
         let loadedTasks: Task[] = tasksJson
-          ? JSON.parse(tasksJson)
+          ? (JSON.parse(tasksJson) as Task[])
           : DEFAULT_TASKS;
         const loadedHistory: DayRecord[] = historyJson
-          ? JSON.parse(historyJson)
+          ? (JSON.parse(historyJson) as DayRecord[])
           : [];
 
-        const today = todayString();
-        if (lastReset !== today) {
+        const today = localTodayString();
+
+        if (lastReset !== null && lastReset !== today) {
+          // A real day transition from a known previous day — save yesterday's record
           const prevCompleted = loadedTasks.filter((t) => t.completed).length;
-          if (loadedTasks.length > 0) {
-            const record: DayRecord = {
-              date: lastReset || today,
-              completedCount: prevCompleted,
-              totalCount: loadedTasks.length,
-            };
-            const newHistory = [
-              record,
-              ...loadedHistory.filter((h) => h.date !== (lastReset || today)),
-            ].slice(0, 90);
-            await AsyncStorage.setItem(
-              HISTORY_KEY,
-              JSON.stringify(newHistory)
-            );
-            setHistory(newHistory);
-          } else {
-            setHistory(loadedHistory);
-          }
+          const record: DayRecord = {
+            date: lastReset,
+            completedCount: prevCompleted,
+            totalCount: loadedTasks.length,
+          };
+          const newHistory = [
+            record,
+            ...loadedHistory.filter((h) => h.date !== lastReset),
+          ].slice(0, 90);
+          await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(newHistory));
+          setHistory(newHistory);
+          // Reset tasks for the new day
           loadedTasks = loadedTasks.map((t) => ({ ...t, completed: false }));
           await AsyncStorage.setItem(LAST_RESET_KEY, today);
           await AsyncStorage.setItem(TASKS_KEY, JSON.stringify(loadedTasks));
+        } else if (lastReset === null) {
+          // First ever run — just set the reset key, no history record yet
+          await AsyncStorage.setItem(LAST_RESET_KEY, today);
+          setHistory(loadedHistory);
+          if (!tasksJson) {
+            await AsyncStorage.setItem(TASKS_KEY, JSON.stringify(loadedTasks));
+          }
         } else {
+          // Same day — no changes needed
           setHistory(loadedHistory);
         }
 
@@ -214,22 +222,8 @@ export function RoutineProvider({ children }: { children: React.ReactNode }) {
       saveTasks(next);
       return next;
     });
-    await AsyncStorage.setItem(LAST_RESET_KEY, todayString());
+    await AsyncStorage.setItem(LAST_RESET_KEY, localTodayString());
   }, [saveTasks]);
-
-  const reorderTasks = useCallback(
-    (from: number, to: number) => {
-      setTasks((prev) => {
-        const next = [...prev];
-        const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
-        const reordered = next.map((t, i) => ({ ...t, order: i }));
-        saveTasks(reordered);
-        return reordered;
-      });
-    },
-    [saveTasks]
-  );
 
   const todayCompleted = tasks.filter((t) => t.completed).length;
   const todayTotal = tasks.length;
@@ -237,9 +231,7 @@ export function RoutineProvider({ children }: { children: React.ReactNode }) {
   const streak = React.useMemo(() => {
     if (history.length === 0) return 0;
     let count = 0;
-    const sorted = [...history].sort((a, b) =>
-      b.date.localeCompare(a.date)
-    );
+    const sorted = [...history].sort((a, b) => b.date.localeCompare(a.date));
     for (const record of sorted) {
       if (record.completedCount === record.totalCount && record.totalCount > 0) {
         count++;
@@ -265,7 +257,6 @@ export function RoutineProvider({ children }: { children: React.ReactNode }) {
         deleteTask,
         toggleTask,
         resetToday,
-        reorderTasks,
       }}
     >
       {children}

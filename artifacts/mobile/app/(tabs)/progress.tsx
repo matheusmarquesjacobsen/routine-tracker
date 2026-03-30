@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import type { ComponentProps } from "react";
 import React from "react";
 import {
   Platform,
@@ -14,8 +15,14 @@ import Colors from "@/constants/colors";
 import { DayRecord, useRoutine } from "@/context/RoutineContext";
 
 function todayString(): string {
-  return new Date().toISOString().split("T")[0];
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
+
+type FeatherName = ComponentProps<typeof Feather>["name"];
 
 function StatCard({
   label,
@@ -26,7 +33,7 @@ function StatCard({
 }: {
   label: string;
   value: string;
-  icon: string;
+  icon: FeatherName;
   color: string;
   colors: typeof Colors.light;
 }) {
@@ -42,7 +49,7 @@ function StatCard({
       ]}
     >
       <View style={[statStyles.iconWrap, { backgroundColor: color + "20" }]}>
-        <Feather name={icon as any} size={18} color={color} />
+        <Feather name={icon} size={18} color={color} />
       </View>
       <Text style={[statStyles.value, { color: colors.text }]}>{value}</Text>
       <Text style={[statStyles.label, { color: colors.textMuted }]}>{label}</Text>
@@ -216,7 +223,7 @@ function RecentDay({
             style={[
               recentStyles.pctFill,
               {
-                width: `${Math.round(pct * 100)}%` as any,
+                width: `${Math.round(pct * 100)}%` as `${number}%`,
                 backgroundColor: isPerfect ? colors.success : colors.tint,
               },
             ]}

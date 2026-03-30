@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import type { ComponentProps } from "react";
 import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
@@ -16,6 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { Task, useRoutine } from "@/context/RoutineContext";
 
+type FeatherName = ComponentProps<typeof Feather>["name"];
+
 function SettingsRow({
   icon,
   label,
@@ -25,7 +28,7 @@ function SettingsRow({
   colors,
   testId,
 }: {
-  icon: string;
+  icon: FeatherName;
   label: string;
   sublabel?: string;
   color?: string;
@@ -49,7 +52,7 @@ function SettingsRow({
         ]}
       >
         <Feather
-          name={icon as any}
+          name={icon}
           size={16}
           color={color || colors.tint}
         />
@@ -113,7 +116,7 @@ function TaskSettingsRow({
   colors: typeof Colors.light;
   onDelete: () => void;
 }) {
-  const TIME_ICONS: Record<string, string> = {
+  const TIME_ICONS: Record<Task["timeOfDay"], FeatherName> = {
     morning: "sunrise",
     afternoon: "sun",
     evening: "moon",
@@ -133,7 +136,7 @@ function TaskSettingsRow({
         ]}
       >
         <Feather
-          name={TIME_ICONS[task.timeOfDay] as any}
+          name={TIME_ICONS[task.timeOfDay]}
           size={14}
           color={colors.tint}
         />

@@ -46,7 +46,10 @@ const defaultForm = (): CheckinForm => ({
   tratamento_estomago: null,
   trabalhou_projeto: null,
   qual_projeto: null,
-  palavra_do_dia: null,
+  bf_atual: null,
+  livros_mes: null,
+  linkedin_seguidores: null,
+  linkedin_impressoes: null,
 });
 
 type CheckinContextType = {

@@ -37,7 +37,7 @@ function formatCheckins(checkins: Checkin[]): string {
         c.lanche_dieta,
         c.janta_dieta,
       ].filter(Boolean).length;
-      return `${c.data}: treinou=${c.treinou ? "sim" : "não"}, dormiu7h=${c.dormiu_7h ? "sim" : "não"}, refeições=${meals}/5, energia=${c.energia_trabalho ?? "-"}/10, avanço="${c.avanco_dia ?? "-"}", inglês=${c.praticou_ingles ? "sim" : "não"}, linkedin=${c.post_linkedin ? "sim" : "não"}, palavra="${c.palavra_do_dia ?? "-"}"`;
+      return `${c.data}: treinou=${c.treinou ? "sim" : "não"}, dormiu7h=${c.dormiu_7h ? "sim" : "não"}, refeições=${meals}/5, energia=${c.energia_trabalho ?? "-"}/10, avanço="${c.avanco_dia ?? "-"}", inglês=${c.praticou_ingles ? "sim" : "não"}, linkedin=${c.post_linkedin ? "sim" : "não"}`;
     })
     .join("\n");
 }
@@ -77,21 +77,32 @@ export async function generateCheckinFeedback(
     checkin.lanche_dieta,
     checkin.janta_dieta,
   ].filter(Boolean).length;
-  const userMsg = `Acabei de salvar meu check-in de ${checkin.data}. Treinou: ${checkin.treinou ? "sim" : "não"}. Dormiu 7h: ${checkin.dormiu_7h ? "sim" : "não"}. Refeições na dieta: ${meals}/5. Energia: ${checkin.energia_trabalho}/10. Avanço: ${checkin.avanco_dia ?? "não informado"}. Palavra do dia: "${checkin.palavra_do_dia ?? "-"}". Dê um feedback direto em 3-5 linhas.`;
+  const userMsg = `Acabei de salvar meu check-in de ${checkin.data}. Treinou: ${checkin.treinou ? "sim" : "não"}. Dormiu 7h: ${checkin.dormiu_7h ? "sim" : "não"}. Refeições na dieta: ${meals}/5. Energia: ${checkin.energia_trabalho}/10. Avanço: "${checkin.avanco_dia ?? "não informado"}". Responda em JSON com dois campos: "feedback" (3-5 linhas diretas sobre o dia, pontos positivos e o que melhorar) e "palavra_do_dia" (uma única palavra ou frase curtíssima que resume a essência do dia — ex: "Consistência", "Dia sólido", "Recarregar"). Só JSON, sem markdown.`;
   const response = await client.chat.completions.create({
     model: "gpt-4o",
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userMsg },
     ],
-    max_tokens: 300,
+    response_format: { type: "json_object" },
+    max_tokens: 400,
   });
-  const feedback = response.choices[0]?.message?.content ?? null;
+  const raw = response.choices[0]?.message?.content ?? null;
+  if (!raw) return null;
+  let feedback: string | null = null;
+  let palavraDoDia: string | null = null;
+  try {
+    const parsed = JSON.parse(raw) as { feedback?: string; palavra_do_dia?: string };
+    feedback = parsed.feedback ?? null;
+    palavraDoDia = parsed.palavra_do_dia ?? null;
+  } catch {
+    feedback = raw;
+  }
   if (feedback) {
     await supabase.from("reflexoes").insert({
       tipo: "feedback_ia",
       data: checkin.data,
-      respostas: { feedback, source: "auto_checkin" },
+      respostas: { feedback, palavra_do_dia: palavraDoDia, source: "auto_checkin" },
     });
   }
   return feedback;

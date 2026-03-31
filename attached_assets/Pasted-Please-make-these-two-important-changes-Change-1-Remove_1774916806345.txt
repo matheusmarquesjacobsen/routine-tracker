@@ -1,0 +1,44 @@
+Please make these two important changes:
+Change 1 — Remove "Palavra do dia" input from Check-in:
+Remove the "Palavra do dia" text input field from the check-in form entirely. Instead, after the user saves a check-in, the AI mentor (Bússola) will automatically generate a short summary phrase based on that day's data and save it to the reflexoes table. The user doesn't write it — they receive it.
+Change 2 — Completely redesign the Metas tab:
+Replace the current Resumo tab with a new "Grandes Objetivos" screen. This is the annual vision — binary, honest, simple. No progress bars in this view. Just cards showing what was promised vs what has been done.
+Each card has: title, a status badge (Conquistado ✓ / Em andamento → / Pendente ○), and a short description of current state.
+The Grandes Objetivos cards are:
+FINANCEIRO
+
+"Reserva de R$ 60k até dezembro" — show current amount vs target. Status based on monthly savings pace.
+
+TRABALHO
+
+"Consegui um trabalho que me move e paga bem" — binary: yes/no. User can mark manually.
+"Estou crescendo no trabalho" — user rates monthly (sim/não)
+
+SAÚDE
+
+"Tenho plano de saúde" — binary checkbox, user marks when done
+"Estômago tratado e exames em dia" — binary checkbox
+
+FITNESS
+
+"Corri uma meia maratona" — binary checkbox
+"Cheguei a 11% de BF" — show current BF % from last check-in vs target
+"Sono em dia (7h/noite)" — show % of nights with 7h from last 30 days
+
+CONHECIMENTO
+
+"Inglês nível C1" — binary, user marks when achieved
+"Li 12 livros em 2026" — show count: "X de 12 livros". Each month in check-in ask "quantos livros você leu este mês?" (number input, show only on last day of month)
+
+MARCA PESSOAL
+
+"Seguidores LinkedIn" — show current count (user inputs monthly) with growth trend
+"Impressões mensais" — number input monthly, show trend
+
+PROJETOS À PARTE
+
+"Frezze — mantendo proximidade" — binary, user marks monthly
+"Desenvolvendo algum projeto à parte" — binary + text field for project name
+
+Keep the sub-tabs Fitness / Trabalho / Outras for the detailed weekly/monthly tracking metrics (as currently built). Just fix the colors: use green for on-track, amber for needs attention, red only for truly behind. Fix the "Posts no LinkedIn" counter — it should show 0/3 per week, not 0/7.
+Also fix the energy level badge color in the slider — use blue instead of red for the number indicator.

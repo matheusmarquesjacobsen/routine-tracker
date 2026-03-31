@@ -16,7 +16,7 @@ import Colors from "@/constants/colors";
 import { supabase } from "@/lib/supabase";
 import type { Checkin, Meta, Milestone } from "@/lib/supabase";
 
-type MetaTab = "Resumo" | "Fitness" | "Trabalho" | "Outras";
+type MetaTab = "Grandes Objetivos" | "Fitness" | "Trabalho" | "Outras";
 
 function localDateStr(daysAgo: number): string {
   const d = new Date();
@@ -113,97 +113,212 @@ const pbStyles = StyleSheet.create({
   },
 });
 
-// ── Status helpers ────────────────────────────────────────────────────────────
-function getStatus(meta: Meta): "em_dia" | "atencao" | "pendente" {
-  if (meta.valor_alvo == null || meta.valor_atual == null) return "pendente";
-  const pct = meta.valor_atual / meta.valor_alvo;
-  if (pct >= 0.8) return "em_dia";
-  if (pct >= 0.5) return "atencao";
-  return "pendente";
-}
-
-const STATUS_CONFIG = {
-  em_dia: { label: "Em dia", color: "#22C55E" },
-  atencao: { label: "Atenção", color: "#F59E0B" },
-  pendente: { label: "Pendente", color: "#EF4444" },
+// ── Grandes Objetivos ─────────────────────────────────────────────────────────
+type GoalStatus = "conquistado" | "em_andamento" | "pendente";
+type GoalCard = {
+  key: string;
+  areaLabel: string;
+  titulo: string;
+  tipo: "binary" | "computed";
+  status: GoalStatus;
+  detalhe: string;
+  metaId?: string;
 };
 
-// ── Resumo tab ────────────────────────────────────────────────────────────────
-function ResumoTab({
+const GOAL_DEFS: {
+  key: string;
+  area: string;
+  areaLabel: string;
+  titulo: string;
+  tipo: "binary" | "computed";
+  matchKeyword?: string;
+}[] = [
+  { key: "reserva_60k", area: "financeiro", areaLabel: "FINANCEIRO", titulo: "Reserva de R$ 60k até dezembro", tipo: "computed" },
+  { key: "trabalho_move", area: "trabalho", areaLabel: "TRABALHO", titulo: "Consegui um trabalho que me move e paga bem", tipo: "binary", matchKeyword: "move" },
+  { key: "crescendo", area: "trabalho", areaLabel: "TRABALHO", titulo: "Estou crescendo no trabalho", tipo: "binary", matchKeyword: "crescendo" },
+  { key: "plano_saude", area: "saude", areaLabel: "SAÚDE", titulo: "Tenho plano de saúde", tipo: "binary", matchKeyword: "plano" },
+  { key: "estomago", area: "saude", areaLabel: "SAÚDE", titulo: "Estômago tratado e exames em dia", tipo: "binary", matchKeyword: "estomago" },
+  { key: "meia_maratona", area: "fitness", areaLabel: "FITNESS", titulo: "Corri uma meia maratona", tipo: "binary", matchKeyword: "meia maratona" },
+  { key: "bf_11", area: "fitness", areaLabel: "FITNESS", titulo: "Cheguei a 11% de BF", tipo: "computed" },
+  { key: "sono_7h", area: "fitness", areaLabel: "FITNESS", titulo: "Sono em dia (7h/noite)", tipo: "computed" },
+  { key: "ingles_c1", area: "conhecimento", areaLabel: "CONHECIMENTO", titulo: "Inglês nível C1", tipo: "binary", matchKeyword: "ingles" },
+  { key: "livros_12", area: "conhecimento", areaLabel: "CONHECIMENTO", titulo: "Li 12 livros em 2026", tipo: "computed" },
+  { key: "linkedin_seg", area: "marca_pessoal", areaLabel: "MARCA PESSOAL", titulo: "Seguidores LinkedIn", tipo: "computed" },
+  { key: "linkedin_imp", area: "marca_pessoal", areaLabel: "MARCA PESSOAL", titulo: "Impressões mensais", tipo: "computed" },
+  { key: "frezze", area: "projetos", areaLabel: "PROJETOS À PARTE", titulo: "Frezze — mantendo proximidade", tipo: "binary", matchKeyword: "frezze" },
+  { key: "projeto_paralelo", area: "projetos", areaLabel: "PROJETOS À PARTE", titulo: "Desenvolvendo algum projeto à parte", tipo: "binary", matchKeyword: "projeto" },
+];
+
+function buildCards(metas: Meta[], checkins: Checkin[]): GoalCard[] {
+  const findMeta = (area: string, keyword: string): Meta | undefined =>
+    metas.find(
+      (m) =>
+        m.area?.toLowerCase().replace(/[ú]/g, "u").replace(/[ã]/g, "a") === area.toLowerCase() &&
+        m.titulo?.toLowerCase().replace(/[ú]/g, "u").includes(keyword.toLowerCase())
+    );
+
+  const last30 = checkins.slice(0, 30);
+  const sonoCount = last30.filter((c) => c.dormiu_7h === true).length;
+  const sonoPct = last30.length > 0 ? Math.round((sonoCount / last30.length) * 100) : 0;
+  const latestBf = checkins.find((c) => c.bf_atual != null)?.bf_atual ?? null;
+  const totalLivros = checkins.reduce((sum, c) => sum + (c.livros_mes ?? 0), 0);
+  const latestSeg = checkins.find((c) => c.linkedin_seguidores != null)?.linkedin_seguidores ?? null;
+  const latestImp = checkins.find((c) => c.linkedin_impressoes != null)?.linkedin_impressoes ?? null;
+  const finMeta = metas.find((m) => m.area?.toLowerCase().includes("financeiro"));
+  const finAtual = finMeta?.valor_atual ?? checkins.reduce((sum, c) => sum + (c.poupanca_mes ?? 0), 0);
+  const finAlvo = finMeta?.valor_alvo ?? 60000;
+
+  return GOAL_DEFS.map((def) => {
+    if (def.tipo === "binary") {
+      const meta = def.matchKeyword ? findMeta(def.area, def.matchKeyword) : undefined;
+      const conquistado = meta ? (meta.valor_atual ?? 0) >= 1 : false;
+      return {
+        key: def.key,
+        areaLabel: def.areaLabel,
+        titulo: def.titulo,
+        tipo: "binary" as const,
+        status: conquistado ? ("conquistado" as const) : ("pendente" as const),
+        detalhe: conquistado ? "Realizado" : "Ainda não realizado",
+        metaId: meta?.id,
+      };
+    }
+    let status: GoalStatus = "pendente";
+    let detalhe = "";
+    if (def.key === "reserva_60k") {
+      const pct = finAlvo > 0 ? finAtual / finAlvo : 0;
+      status = pct >= 1 ? "conquistado" : pct >= 0.25 ? "em_andamento" : "pendente";
+      detalhe = `${finAtual.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de ${finAlvo.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`;
+    } else if (def.key === "bf_11") {
+      if (latestBf != null) {
+        status = latestBf <= 11 ? "conquistado" : latestBf <= 14 ? "em_andamento" : "pendente";
+        detalhe = `${latestBf}% de gordura (meta: ≤ 11%)`;
+      } else {
+        detalhe = "Sem dados — registre no check-in mensal";
+      }
+    } else if (def.key === "sono_7h") {
+      status = sonoPct >= 80 ? "conquistado" : sonoPct >= 50 ? "em_andamento" : "pendente";
+      detalhe = `${sonoPct}% das noites com 7h (últimos ${last30.length} check-ins)`;
+    } else if (def.key === "livros_12") {
+      status = totalLivros >= 12 ? "conquistado" : totalLivros >= 4 ? "em_andamento" : "pendente";
+      detalhe = `${totalLivros} de 12 livros`;
+    } else if (def.key === "linkedin_seg") {
+      status = latestSeg != null ? "em_andamento" : "pendente";
+      detalhe = latestSeg != null ? `${latestSeg.toLocaleString("pt-BR")} seguidores` : "Sem dados — registre no check-in mensal";
+    } else if (def.key === "linkedin_imp") {
+      status = latestImp != null ? "em_andamento" : "pendente";
+      detalhe = latestImp != null ? `${latestImp.toLocaleString("pt-BR")} impressões/mês` : "Sem dados — registre no check-in mensal";
+    }
+    return { key: def.key, areaLabel: def.areaLabel, titulo: def.titulo, tipo: "computed" as const, status, detalhe };
+  });
+}
+
+const STATUS_BADGE = {
+  conquistado: { label: "✓ Conquistado", bgSuffix: "1A", textKey: "success" as const },
+  em_andamento: { label: "→ Em andamento", bgSuffix: "22", textKey: "accent" as const },
+  pendente: { label: "○ Pendente", bgSuffix: "", textKey: "textMuted" as const },
+};
+
+function GrandesObjetivosTab({
   metas,
+  setMetas,
   colors,
 }: {
   metas: Meta[];
+  setMetas: React.Dispatch<React.SetStateAction<Meta[]>>;
   colors: typeof Colors.light;
 }) {
-  const groups: Record<"em_dia" | "atencao" | "pendente", Meta[]> = {
-    em_dia: [],
-    atencao: [],
-    pendente: [],
-  };
-  for (const m of metas) {
-    groups[getStatus(m)].push(m);
-  }
+  const [checkins, setCheckins] = useState<Checkin[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  if (metas.length === 0) {
-    return (
-      <View style={commonStyles.empty}>
-        <Feather name="target" size={32} color={colors.textMuted} />
-        <Text style={[commonStyles.emptyTitle, { color: colors.textMuted }]}>
-          Nenhuma meta cadastrada
-        </Text>
-      </View>
-    );
-  }
+  useEffect(() => {
+    const load = async () => {
+      const { data } = await supabase
+        .from("checkins")
+        .select("*")
+        .order("data", { ascending: false })
+        .limit(120);
+      setCheckins((data ?? []) as Checkin[]);
+      setLoading(false);
+    };
+    load();
+  }, []);
+
+  const cards = buildCards(metas, checkins);
+  const areas = [...new Set(GOAL_DEFS.map((d) => d.areaLabel))];
+
+  const handleToggle = async (card: GoalCard) => {
+    if (card.tipo !== "binary") return;
+    const isConquistado = card.status === "conquistado";
+    if (card.metaId) {
+      const newVal = isConquistado ? 0 : 1;
+      await supabase.from("metas").update({ valor_atual: newVal }).eq("id", card.metaId);
+      setMetas((prev) => prev.map((m) => (m.id === card.metaId ? { ...m, valor_atual: newVal } : m)));
+    } else {
+      const def = GOAL_DEFS.find((d) => d.key === card.key);
+      if (!def) return;
+      const { data } = await supabase
+        .from("metas")
+        .insert({ area: def.area, titulo: def.titulo, tipo_resposta: "boolean", valor_alvo: 1, valor_atual: 1 })
+        .select()
+        .single();
+      if (data) setMetas((prev) => [...prev, data as Meta]);
+    }
+  };
+
+  if (loading) return <ActivityIndicator color={colors.tint} style={{ marginTop: 40 }} />;
 
   return (
-    <ScrollView contentContainerStyle={commonStyles.scroll} showsVerticalScrollIndicator={false}>
-      {(["em_dia", "atencao", "pendente"] as const).map((status) => {
-        const group = groups[status];
-        if (group.length === 0) return null;
-        const cfg = STATUS_CONFIG[status];
+    <ScrollView contentContainerStyle={goStyles.scroll} showsVerticalScrollIndicator={false}>
+      {areas.map((areaLabel) => {
+        const areaCards = cards.filter((c) => c.areaLabel === areaLabel);
         return (
-          <View key={status} style={{ gap: 8 }}>
-            <View style={resumoStyles.groupHeader}>
-              <View style={[resumoStyles.dot, { backgroundColor: cfg.color }]} />
-              <Text style={[resumoStyles.groupLabel, { color: cfg.color }]}>
-                {cfg.label}
-              </Text>
-            </View>
-            {group.map((m) => {
-              const pct =
-                m.valor_alvo && m.valor_atual != null
-                  ? m.valor_atual / m.valor_alvo
-                  : 0;
+          <View key={areaLabel} style={goStyles.areaGroup}>
+            <Text style={[goStyles.areaLabel, { color: colors.textMuted }]}>{areaLabel}</Text>
+            {areaCards.map((card) => {
+              const badgeCfg = STATUS_BADGE[card.status];
+              const badgeBg =
+                card.status === "conquistado"
+                  ? colors.success + "1A"
+                  : card.status === "em_andamento"
+                  ? colors.accent + "22"
+                  : colors.surfaceSecondary;
+              const badgeText =
+                card.status === "conquistado"
+                  ? colors.success
+                  : card.status === "em_andamento"
+                  ? colors.accent
+                  : colors.textMuted;
+              const isTappable = card.tipo === "binary";
               return (
-                <View
-                  key={m.id}
+                <TouchableOpacity
+                  key={card.key}
+                  onPress={isTappable ? () => handleToggle(card) : undefined}
+                  disabled={!isTappable}
+                  activeOpacity={isTappable ? 0.7 : 1}
                   style={[
-                    resumoStyles.card,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    goStyles.card,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor:
+                        card.status === "conquistado" ? colors.success + "50" : colors.border,
+                    },
                   ]}
                 >
-                  <View style={resumoStyles.cardHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[resumoStyles.cardArea, { color: colors.textMuted }]}>
-                        {m.area?.toUpperCase()}
-                      </Text>
-                      <Text style={[resumoStyles.cardTitle, { color: colors.text }]}>
-                        {m.titulo}
-                      </Text>
+                  <View style={goStyles.cardTop}>
+                    <Text style={[goStyles.cardTitle, { color: colors.text }]} numberOfLines={3}>
+                      {card.titulo}
+                    </Text>
+                    <View style={[goStyles.badge, { backgroundColor: badgeBg }]}>
+                      <Text style={[goStyles.badgeText, { color: badgeText }]}>{badgeCfg.label}</Text>
                     </View>
-                    {m.valor_alvo != null && m.valor_atual != null && (
-                      <Text style={[resumoStyles.cardValue, { color: cfg.color }]}>
-                        {m.valor_atual}
-                        <Text style={{ color: colors.textMuted }}>/{m.valor_alvo}</Text>
-                        {m.unidade ? ` ${m.unidade}` : ""}
-                      </Text>
-                    )}
                   </View>
-                  {m.valor_alvo != null && (
-                    <ProgressBar pct={pct} color={cfg.color} colors={colors} />
+                  <Text style={[goStyles.detalhe, { color: colors.textMuted }]}>{card.detalhe}</Text>
+                  {isTappable && (
+                    <Text style={[goStyles.tapHint, { color: colors.textMuted }]}>
+                      Toque para {card.status === "conquistado" ? "desmarcar" : "marcar como conquistado"}
+                    </Text>
                   )}
-                </View>
+                </TouchableOpacity>
               );
             })}
           </View>
@@ -213,51 +328,59 @@ function ResumoTab({
   );
 }
 
-const resumoStyles = StyleSheet.create({
-  groupHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 8,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  groupLabel: {
-    fontSize: 13,
+const goStyles = StyleSheet.create({
+  scroll: { padding: 16, paddingBottom: 32, gap: 20 },
+  areaGroup: { gap: 8 },
+  areaLabel: {
+    fontSize: 11,
     fontFamily: "Inter_700Bold",
-    letterSpacing: 0.5,
+    letterSpacing: 0.8,
   },
   card: {
     borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     padding: 14,
     gap: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
-  cardHeader: {
+  cardTop: {
     flexDirection: "row",
     alignItems: "flex-start",
     justifyContent: "space-between",
-    gap: 8,
-  },
-  cardArea: {
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 0.8,
-    marginBottom: 2,
+    gap: 10,
   },
   cardTitle: {
+    flex: 1,
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
     lineHeight: 20,
   },
-  cardValue: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
+  badge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 20,
+    flexShrink: 0,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontFamily: "Inter_600SemiBold",
+  },
+  detalhe: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 17,
+  },
+  tapHint: {
+    fontSize: 10,
+    fontFamily: "Inter_400Regular",
+    fontStyle: "italic",
   },
 });
+
 
 // ── Fitness tab ────────────────────────────────────────────────────────────────
 type FitnessStats = {
@@ -412,7 +535,7 @@ function TrabalhoTab({
 
   const trabMilestones = milestones;
 
-  const energyColor = energyAvg == null ? colors.textMuted : energyAvg >= 7 ? colors.success : energyAvg >= 5 ? colors.accent : colors.danger;
+  const energyColor = energyAvg == null ? colors.textMuted : energyAvg >= 7 ? colors.success : energyAvg >= 5 ? colors.accent : colors.tint;
 
   return (
     <ScrollView contentContainerStyle={commonStyles.scroll} showsVerticalScrollIndicator={false}>
@@ -625,10 +748,10 @@ function OutrasTab({
         <View style={outrasStyles.cardRow}>
           <Text style={[outrasStyles.cardLabel, { color: colors.text }]}>Posts no LinkedIn</Text>
           <Text style={[outrasStyles.cardValue, { color: "#0A66C2" }]}>
-            {weekStats?.linkedin ?? "—"}<Text style={{ color: colors.textMuted }}>/7 dias</Text>
+            {weekStats?.linkedin ?? "—"}<Text style={{ color: colors.textMuted }}>/3 posts</Text>
           </Text>
         </View>
-        <ProgressBar pct={(weekStats?.linkedin ?? 0) / 7} color="#0A66C2" colors={colors} />
+        <ProgressBar pct={(weekStats?.linkedin ?? 0) / 3} color="#0A66C2" colors={colors} />
       </View>
 
       {/* Saúde milestones */}
@@ -752,7 +875,7 @@ export default function MetasScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === "dark" ? "dark" : "light"];
   const insets = useSafeAreaInsets();
-  const [activeTab, setActiveTab] = useState<MetaTab>("Resumo");
+  const [activeTab, setActiveTab] = useState<MetaTab>("Grandes Objetivos");
   const [metas, setMetas] = useState<Meta[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [loading, setLoading] = useState(true);
@@ -802,7 +925,7 @@ export default function MetasScreen() {
       </View>
 
       <SubTabBar
-        tabs={["Resumo", "Fitness", "Trabalho", "Outras"] as MetaTab[]}
+        tabs={["Grandes Objetivos", "Fitness", "Trabalho", "Outras"] as MetaTab[]}
         active={activeTab}
         onSelect={setActiveTab}
         colors={colors}
@@ -812,7 +935,7 @@ export default function MetasScreen() {
         <ActivityIndicator color={colors.tint} style={{ marginTop: 40 }} />
       ) : (
         <View style={screenStyles.content}>
-          {activeTab === "Resumo" && <ResumoTab metas={metas} colors={colors} />}
+          {activeTab === "Grandes Objetivos" && <GrandesObjetivosTab metas={metas} setMetas={setMetas} colors={colors} />}
           {activeTab === "Fitness" && <FitnessTab colors={colors} />}
           {activeTab === "Trabalho" && (
             <TrabalhoTab

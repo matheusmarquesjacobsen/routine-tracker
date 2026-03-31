@@ -36,7 +36,10 @@ export type Checkin = {
   tratamento_estomago: boolean | null;
   trabalhou_projeto: boolean | null;
   qual_projeto: string | null;
-  palavra_do_dia: string | null;
+  bf_atual: number | null;
+  livros_mes: number | null;
+  linkedin_seguidores: number | null;
+  linkedin_impressoes: number | null;
   created_at: string;
 };
 

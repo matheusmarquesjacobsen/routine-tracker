@@ -289,7 +289,7 @@ function EnergiaSlider({
   colors: typeof Colors.light;
 }) {
   const energyColor =
-    value >= 8 ? colors.success : value >= 5 ? colors.tint : colors.danger;
+    value >= 8 ? colors.success : colors.tint;
 
   return (
     <View style={sliderStyles.container}>
@@ -631,24 +631,59 @@ export default function CheckinScreen() {
           </>
         )}
 
-        {/* ── PALAVRA DO DIA ────────────────────────── */}
-        <View
-          style={[
-            wordStyles.container,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
-          <Text style={[wordStyles.label, { color: colors.text }]}>
-            💬 Palavra do dia
-          </Text>
-          <TextInput
-            value={form.palavra_do_dia ?? ""}
-            onChangeText={(v) => setField("palavra_do_dia", v || null)}
-            placeholder="Uma palavra ou frase que resume o seu dia..."
-            placeholderTextColor={colors.textMuted}
-            style={[wordStyles.input, { color: colors.text }]}
-          />
-        </View>
+        {/* ── FITNESS — MÉTRICAS MENSAIS ─────────────── */}
+        {isLastDay && (
+          <>
+            <SectionHeader label="Fitness — Métricas do mês" icon="activity" colors={colors} />
+            <TextRow
+              label="% de gordura atual (BF%)"
+              value={form.bf_atual != null ? String(form.bf_atual) : ""}
+              onChange={(v) => setField("bf_atual", v ? Number(v) : null)}
+              placeholder="Ex: 14.5"
+              keyboardType="decimal-pad"
+              colors={colors}
+            />
+          </>
+        )}
+
+        {/* ── CONHECIMENTO — MÉTRICAS MENSAIS ─────────── */}
+        {isLastDay && (
+          <>
+            <SectionHeader label="Conhecimento — Métricas do mês" icon="book-open" colors={colors} />
+            <TextRow
+              label="Quantos livros você leu esse mês?"
+              value={form.livros_mes != null ? String(form.livros_mes) : ""}
+              onChange={(v) => setField("livros_mes", v ? Number(v) : null)}
+              placeholder="0"
+              keyboardType="number-pad"
+              colors={colors}
+            />
+          </>
+        )}
+
+        {/* ── MARCA PESSOAL — MÉTRICAS MENSAIS ──────── */}
+        {isLastDay && (
+          <>
+            <SectionHeader label="Marca Pessoal — Métricas do mês" icon="bar-chart-2" colors={colors} />
+            <TextRow
+              label="Seguidores no LinkedIn (total atual)"
+              value={form.linkedin_seguidores != null ? String(form.linkedin_seguidores) : ""}
+              onChange={(v) => setField("linkedin_seguidores", v ? Number(v) : null)}
+              placeholder="Ex: 1250"
+              keyboardType="number-pad"
+              colors={colors}
+            />
+            <Divider colors={colors} />
+            <TextRow
+              label="Impressões mensais no LinkedIn"
+              value={form.linkedin_impressoes != null ? String(form.linkedin_impressoes) : ""}
+              onChange={(v) => setField("linkedin_impressoes", v ? Number(v) : null)}
+              placeholder="Ex: 4800"
+              keyboardType="number-pad"
+              colors={colors}
+            />
+          </>
+        )}
 
         {/* ── SALVAR ────────────────────────────────── */}
         <TouchableOpacity
@@ -671,27 +706,6 @@ export default function CheckinScreen() {
     </KeyboardAvoidingView>
   );
 }
-
-const wordStyles = StyleSheet.create({
-  container: {
-    marginHorizontal: 16,
-    marginTop: 20,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 16,
-  },
-  label: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-    marginBottom: 10,
-  },
-  input: {
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 22,
-    paddingVertical: 4,
-  },
-});
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

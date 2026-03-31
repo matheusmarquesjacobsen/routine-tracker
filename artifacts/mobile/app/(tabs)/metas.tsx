@@ -1,5 +1,5 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -272,6 +272,18 @@ const EDIT_CFG: Record<EditKey, { title: string; placeholder: string; kbd: "nume
   linkedin_imp: { title: "Impressões no LinkedIn este mês", placeholder: "Ex: 12500", kbd: "numeric" },
 };
 
+// ── Hardcoded Supabase UUIDs — never do title-matching, always target by ID ──
+const META_IDS = {
+  reserva:      "89c7d004-ebf9-4e11-803d-4559d7c82316",
+  bf:           "d2bfc92c-5bbd-419f-9a7d-96c0a7b268b2",
+  livros:       "b0e2f250-3038-4d0d-b60c-5e7f60fdef51",
+  linkedin_seg: "9d23325a-c3a0-4398-b49b-ccd144dbab83",
+  linkedin_imp: "b3781e11-4381-4862-9efa-14fa50352b89",
+  ingles:       "cdfff1cd-cdd1-4fe0-b55a-3af381576767",
+  frezze:       "3f292f08-d945-458f-bd9d-9b5ab5c26a11",
+  projeto:      "e1dd67fc-2a27-4173-89c1-47555ed2342c",
+} as const;
+
 export default function MetasScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === "dark" ? "dark" : "light"];
@@ -280,7 +292,7 @@ export default function MetasScreen() {
 
   const [checkins, setCheckins] = useState<Checkin[]>([]);
   const [metas, setMetas] = useState<Meta[]>([]);
-  const metasRef = useRef<Meta[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [projetoName, setProjetoName] = useState("");
   const [editKey, setEditKey] = useState<EditKey | null>(null);
@@ -288,8 +300,6 @@ export default function MetasScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const [projetoSaved, setProjetoSaved] = useState(false);
 
-  // Keep ref in sync so handlers see latest metas without stale closures
-  useEffect(() => { metasRef.current = metas; }, [metas]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -323,85 +333,50 @@ export default function MetasScreen() {
   const sonoPct = yearCk.length > 0 ? Math.round((sonoCt / yearCk.length) * 100) : 0;
   const sonoStatus: GoalStatus = yearCk.length === 0 ? "pendente" : sonoPct >= 80 ? "conquistado" : sonoPct >= 50 ? "em_andamento" : "pendente";
 
-  const finMeta = metas.find((m) => m.area?.toLowerCase().includes("financeiro"));
+  // ── All metas found by hardcoded UUID — no title matching ─────────────────
+  const byId = (id: string) => metas.find((m) => m.id === id);
+
+  const finMeta  = byId(META_IDS.reserva);
   const finAtual = finMeta?.valor_atual ?? 0;
-  const finAlvo = 60000;
+  const finAlvo  = 60000;
   const finStatus: GoalStatus = finAtual >= finAlvo ? "conquistado" : finAtual > 0 ? "em_andamento" : "pendente";
 
-  const bfMeta = metas.find((m) => m.area?.toLowerCase().includes("fitness") && m.titulo?.toLowerCase().includes("bf"));
+  const bfMeta   = byId(META_IDS.bf);
   const bfAtual: number | null = bfMeta?.valor_atual ?? checkins.find((c) => c.bf_atual != null)?.bf_atual ?? null;
   const bfStatus: GoalStatus = bfAtual == null ? "pendente" : bfAtual <= 11 ? "conquistado" : bfAtual <= 15 ? "em_andamento" : "pendente";
 
-  const inglesRow = metas.find((m) => m.area?.toLowerCase().includes("conhecimento") && m.titulo?.toLowerCase().includes("nivel"));
+  const inglesRow   = byId(META_IDS.ingles);
   const inglesLevel: string | null = inglesRow?.unidade ?? null;
-  const inglesConq = inglesLevel === "C1" || inglesLevel === "C2";
+  const inglesConq  = inglesLevel === "C1" || inglesLevel === "C2";
   const inglesStatus: GoalStatus = inglesConq ? "conquistado" : inglesLevel ? "em_andamento" : "pendente";
 
-  const livrosMeta = metas.find((m) => m.area?.toLowerCase().includes("conhecimento") && m.titulo?.toLowerCase().includes("livro"));
-  // livros_mes in checkins = books THIS month (delta). Edit modal sets total directly.
+  const livrosMeta  = byId(META_IDS.livros);
   const livrosSumCk = yearCk.filter((c) => c.livros_mes != null).reduce((s, c) => s + (c.livros_mes ?? 0), 0);
   const livrosAtual = livrosMeta?.valor_atual ?? livrosSumCk;
   const livrosStatus: GoalStatus = livrosAtual >= 12 ? "conquistado" : livrosAtual >= 3 ? "em_andamento" : "pendente";
 
-  const segMeta = metas.find((m) => m.area?.toLowerCase().includes("marca") && m.titulo?.toLowerCase().includes("seguidor"));
-  const segCk = checkins.filter((c) => c.linkedin_seguidores != null).sort((a, b) => b.data.localeCompare(a.data));
+  const segMeta  = byId(META_IDS.linkedin_seg);
+  const segCk    = checkins.filter((c) => c.linkedin_seguidores != null).sort((a, b) => b.data.localeCompare(a.data));
   const segAtual: number | null = segMeta?.valor_atual ?? segCk[0]?.linkedin_seguidores ?? null;
-  const segPrev: number | null = segCk[1]?.linkedin_seguidores ?? null;
+  const segPrev: number | null  = segCk[1]?.linkedin_seguidores ?? null;
   const segDelta = segAtual != null && segPrev != null ? segAtual - segPrev : null;
-  const segStatus: GoalStatus = segAtual != null ? "em_andamento" : "pendente";
+  const segStatus: GoalStatus   = segAtual != null ? "em_andamento" : "pendente";
 
-  const impMeta = metas.find((m) => m.area?.toLowerCase().includes("marca") && m.titulo?.toLowerCase().includes("impressao"));
-  const impCk = checkins.filter((c) => c.linkedin_impressoes != null).sort((a, b) => b.data.localeCompare(a.data));
+  const impMeta  = byId(META_IDS.linkedin_imp);
+  const impCk    = checkins.filter((c) => c.linkedin_impressoes != null).sort((a, b) => b.data.localeCompare(a.data));
   const impAtual: number | null = impMeta?.valor_atual ?? impCk[0]?.linkedin_impressoes ?? null;
-  const impPrev: number | null = impCk[1]?.linkedin_impressoes ?? null;
+  const impPrev: number | null  = impCk[1]?.linkedin_impressoes ?? null;
   const impDelta = impAtual != null && impPrev != null ? impAtual - impPrev : null;
-  const impStatus: GoalStatus = impAtual != null ? "em_andamento" : "pendente";
+  const impStatus: GoalStatus   = impAtual != null ? "em_andamento" : "pendente";
 
   const findMeta = (area: string, kw: string) =>
     metas.find((m) => m.area?.toLowerCase().replace(/[úü]/g, "u").replace(/[ã]/g, "a") === area && m.titulo?.toLowerCase().includes(kw));
-  const meiaMeta = findMeta("fitness", "meia maratona");
-  const meiaConq = (meiaMeta?.valor_atual ?? 0) >= 1;
-  const frezzeMeta = findMeta("projetos", "frezze");
+  const meiaMeta  = findMeta("fitness", "meia maratona");
+  const meiaConq  = (meiaMeta?.valor_atual ?? 0) >= 1;
+  const frezzeMeta  = byId(META_IDS.frezze);
   const frezzeConq = (frezzeMeta?.valor_atual ?? 0) >= 1;
-  const projetoMeta = metas.find((m) => m.area?.toLowerCase().replace(/[ã]/g, "a") === "projetos" && !m.titulo?.toLowerCase().includes("frezze"));
+  const projetoMeta = byId(META_IDS.projeto);
   const projetoConq = (projetoMeta?.valor_atual ?? 0) >= 1;
-
-  // ── Optimistic upsert ─────────────────────────────────────────────────────
-  const applyMetaUpdate = (area: string, titulo: string, updates: Partial<Meta>) => {
-    setMetas((prev) => {
-      const existing = prev.find(
-        (m) => m.area?.toLowerCase() === area.toLowerCase() && m.titulo?.toLowerCase().includes(titulo.toLowerCase())
-      );
-      if (existing) return prev.map((m) => (m.id === existing.id ? { ...m, ...updates } : m));
-      const temp: Meta = {
-        id: `tmp_${Date.now()}`, area, titulo, tipo_resposta: "number",
-        frequencia: "", valor_alvo: null, valor_atual: null, unidade: null, ...updates,
-      };
-      return [...prev, temp];
-    });
-  };
-
-  const syncMetaRemote = (area: string, titulo: string, updates: Partial<Meta>) => {
-    const existing = metasRef.current.find(
-      (m) => m.area?.toLowerCase() === area.toLowerCase() && m.titulo?.toLowerCase().includes(titulo.toLowerCase())
-    );
-    if (existing && !existing.id.startsWith("tmp_")) {
-      supabase.from("metas").update(updates).eq("id", existing.id).then(() => {});
-    } else {
-      supabase.from("metas")
-        .insert({ area, titulo, tipo_resposta: "number", frequencia: "", ...updates })
-        .select().single()
-        .then(({ data }) => {
-          if (data) {
-            setMetas((prev) => {
-              const tmp = prev.find((m) => m.id.startsWith("tmp_") && m.area === area);
-              if (tmp) return prev.map((m) => (m.id === tmp.id ? (data as Meta) : m));
-              return [...prev, data as Meta];
-            });
-          }
-        });
-    }
-  };
 
   // ── Binary toggle ─────────────────────────────────────────────────────────
   const toggleBinary = (meta: Meta | undefined, conq: boolean, area: string, titulo: string) => {
@@ -429,66 +404,35 @@ export default function MetasScreen() {
     }
   };
 
-  // ── Edit save (async, awaited, with error handling + toast) ──────────────
+  // ── Edit save — uses hardcoded UUIDs, no title-matching ever ─────────────
   const handleEditSave = async (raw: string) => {
     if (!editKey) return;
     const num = parseFloat(raw.replace(",", "."));
     if (isNaN(num)) { setEditKey(null); return; }
 
+    const capturedKey = editKey; // capture before clearing
     setEditKey(null);
 
-    const normalize = (s: string) =>
-      s.toLowerCase().replace(/[ãâà]/g, "a").replace(/[úü]/g, "u").replace(/[ç]/g, "c").replace(/[ó]/g, "o");
-
-    type EditCfgEntry = { area: string; titulo: string; kw: string; updates: Partial<Meta> };
-    const cfgMap: Record<EditKey, EditCfgEntry> = {
-      financeiro:   { area: "financeiro",    titulo: "Reserva de R$ 60k",     kw: "reserva",   updates: { valor_atual: num, valor_alvo: 60000 } },
-      bf:           { area: "fitness",       titulo: "BF% atual",             kw: "bf",        updates: { valor_atual: num, valor_alvo: 11 } },
-      livros:       { area: "conhecimento",  titulo: "Livros 2026",           kw: "livro",     updates: { valor_atual: num, valor_alvo: 12 } },
-      linkedin_seg: { area: "marca_pessoal", titulo: "Seguidores LinkedIn",   kw: "seguidor",  updates: { valor_atual: num } },
-      linkedin_imp: { area: "marca_pessoal", titulo: "Impressoes LinkedIn",   kw: "impressao", updates: { valor_atual: num } },
+    type SaveEntry = { id: string; updates: Partial<Meta> };
+    const saveMap: Record<EditKey, SaveEntry> = {
+      financeiro:   { id: META_IDS.reserva,       updates: { valor_atual: num, valor_alvo: 60000 } },
+      bf:           { id: META_IDS.bf,            updates: { valor_atual: num, valor_alvo: 11 } },
+      livros:       { id: META_IDS.livros,        updates: { valor_atual: num, valor_alvo: 12 } },
+      linkedin_seg: { id: META_IDS.linkedin_seg,  updates: { valor_atual: num } },
+      linkedin_imp: { id: META_IDS.linkedin_imp,  updates: { valor_atual: num } },
     };
-    const cfg = cfgMap[editKey];
-    if (!cfg) return;
+    const { id, updates } = saveMap[capturedKey];
 
-    const { area, titulo, kw, updates } = cfg;
+    // Optimistic update immediately using the exact DB UUID
+    setMetas((prev) => prev.map((m) => m.id === id ? { ...m, ...updates } : m));
 
-    console.log("[Save] 1. Triggered. editKey:", editKey, "| value:", num, "| area:", area, "| kw:", kw);
+    console.log("[Save] 1. editKey:", capturedKey, "| id:", id, "| value:", num);
+    const { data, error } = await supabase.from("metas").update(updates).eq("id", id).select();
+    console.log("[Save] 2. Supabase response - data:", JSON.stringify(data), "| error:", error ? JSON.stringify(error) : "null");
 
-    // Find existing by area + keyword match (never relies on exact titulo)
-    const allMetas = metasRef.current;
-    console.log("[Save] 2. metasRef has", allMetas.length, "records:", allMetas.map((m) => `${m.id.slice(0, 8)}|${m.area}|${m.titulo}`).join(" / "));
-
-    const existing = allMetas.find(
-      (m) => !m.id.startsWith("tmp_") &&
-        normalize(m.area ?? "") === normalize(area) &&
-        normalize(m.titulo ?? "").includes(kw)
-    );
-
-    console.log("[Save] 3. Existing record found:", existing ? `${existing.id} | ${existing.titulo} | valor_atual=${existing.valor_atual}` : "NONE");
-
-    if (existing) {
-      // Optimistic update immediately
-      setMetas((prev) => prev.map((m) => m.id === existing.id ? { ...m, ...updates } : m));
-      console.log("[Save] 4. Calling supabase UPDATE on id:", existing.id, "| payload:", JSON.stringify(updates));
-      const { data, error } = await supabase.from("metas").update(updates).eq("id", existing.id).select();
-      console.log("[Save] 5. Supabase response - data:", JSON.stringify(data), "| error:", error ? JSON.stringify(error) : "null");
-      if (error) {
-        Alert.alert("Erro ao salvar", error.message);
-        return;
-      }
-    } else {
-      console.log("[Save] 4. No existing record — calling INSERT:", area, titulo, updates);
-      const { data, error } = await supabase
-        .from("metas")
-        .insert({ area, titulo, tipo_resposta: "number", frequencia: "", ...updates })
-        .select().single();
-      console.log("[Save] 5. Supabase INSERT response - data:", JSON.stringify(data), "| error:", error ? JSON.stringify(error) : "null");
-      if (error) {
-        Alert.alert("Erro ao salvar", error.message);
-        return;
-      }
-      if (data) setMetas((prev) => [...prev, data as Meta]);
+    if (error) {
+      Alert.alert("Erro ao salvar", error.message);
+      return;
     }
 
     setToast("Valor atualizado!");
@@ -497,21 +441,21 @@ export default function MetasScreen() {
 
   const handleInglesLevel = (level: string) => {
     const idx = (INGLES_LEVELS as readonly string[]).indexOf(level);
-    applyMetaUpdate("conhecimento", "nivel ingles", { unidade: level, valor_atual: idx, valor_alvo: 4 });
-    syncMetaRemote("conhecimento", "nivel ingles", { unidade: level, valor_atual: idx, valor_alvo: 4 });
+    const updates = { unidade: level, valor_atual: idx, valor_alvo: 4 };
+    // Optimistic update using hardcoded UUID
+    setMetas((prev) => prev.map((m) => m.id === META_IDS.ingles ? { ...m, ...updates } : m));
+    supabase.from("metas").update(updates).eq("id", META_IDS.ingles).then(({ error }) => {
+      if (error) console.error("[Inglês] update error:", error);
+      else console.log("[Inglês] saved level:", level);
+    });
     setLevelOpen(false);
   };
 
   const handleProjetoSave = async () => {
     if (!projetoName.trim()) return;
-    const meta = metasRef.current.find(
-      (m) => m.area?.toLowerCase().replace(/[ã]/g, "a") === "projetos" && !m.titulo?.toLowerCase().includes("frezze")
-    );
-    if (meta && !meta.id.startsWith("tmp_")) {
-      const { error } = await supabase.from("metas").update({ unidade: projetoName }).eq("id", meta.id);
-      if (error) { Alert.alert("Erro ao salvar", error.message); return; }
-      setMetas((prev) => prev.map((m) => m.id === meta.id ? { ...m, unidade: projetoName } : m));
-    }
+    const { error } = await supabase.from("metas").update({ unidade: projetoName }).eq("id", META_IDS.projeto);
+    if (error) { Alert.alert("Erro ao salvar", error.message); return; }
+    setMetas((prev) => prev.map((m) => m.id === META_IDS.projeto ? { ...m, unidade: projetoName } : m));
     setProjetoSaved(true);
   };
 

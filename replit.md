@@ -24,7 +24,7 @@ Expo mobile app built in Portuguese (Brazilian). Replaces the previous "Rotina" 
 - `EXPO_PUBLIC_OPENAI_API_KEY` — OpenAI key to enable Mentor IA (add when ready)
 
 ### Build status
-- Tab 1 (Check-in): Complete — all sections, single round toggles (green = yes), slider, conditional month-end sections, Supabase save, fires auto-feedback after save
+- Tab 1 (Check-in): Complete — TWO fully separated sections: "Check-in do dia" (daily, always visible) and "Check-in do mês" (monthly, always visible, distinct background). Each has its own Save button. Monthly section saves to a separate checkins row keyed to YYYY-MM-01. qual_projeto only visible when trabalhou_projeto=true. Notifications scheduled (daily 8am, monthly 5th at 8am).
 - Tab 2 (Histórico): Complete — Quantitativo (period selector + 6 metric cards from checkins), Qualitativo (diary feed of AI feedback + avanco_dia + qual_projeto)
 - Tab 3 (Metas): Complete — 4 sub-tabs: Grandes Objetivos (14 hardcoded life goals with binary toggle → Supabase upsert, status badges), Fitness (7-day stats from checkins), Trabalho (energy avg + milestone checkboxes), Outras (financeiro/inglês/LinkedIn 3x/week/saúde)
 - Tab 4 (Mentor IA): Complete — GPT-4o chat interface, loads past reflexoes on mount, saves replies to reflexoes table, degrades gracefully without API key

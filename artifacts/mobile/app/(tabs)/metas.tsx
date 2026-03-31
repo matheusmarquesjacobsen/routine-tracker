@@ -2,7 +2,6 @@ import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -10,6 +9,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  KeyboardAvoidingView,
   useColorScheme,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -81,6 +81,7 @@ function GoalCard({
   titulo,
   colors,
   onPress,
+  onCheckPress,
   onEdit,
   checked,
   children,
@@ -89,25 +90,30 @@ function GoalCard({
   titulo: string;
   colors: typeof Colors.light;
   onPress?: () => void;
+  onCheckPress?: () => void;
   onEdit?: () => void;
   checked?: boolean;
   children?: React.ReactNode;
 }) {
   const borderColor = status === "conquistado" ? colors.success + "60" : colors.border;
 
+  const checkNode = onEdit ? (
+    <TouchableOpacity onPress={onEdit} style={gc.editBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+      <Feather name="edit-2" size={16} color={colors.textMuted} />
+    </TouchableOpacity>
+  ) : onCheckPress !== undefined ? (
+    <TouchableOpacity onPress={onCheckPress} hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}>
+      <CheckCircle checked={!!checked} colors={colors} />
+    </TouchableOpacity>
+  ) : checked !== undefined ? (
+    <CheckCircle checked={checked} colors={colors} />
+  ) : null;
+
   const inner = (
     <>
       <View style={gc.topRow}>
         <Text style={[gc.titulo, { color: colors.text }]}>{titulo}</Text>
-        <View style={gc.rightCol}>
-          {onEdit ? (
-            <TouchableOpacity onPress={onEdit} style={gc.editBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-              <Feather name="edit-2" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          ) : checked !== undefined ? (
-            <CheckCircle checked={checked} colors={colors} />
-          ) : null}
-        </View>
+        <View style={gc.rightCol}>{checkNode}</View>
       </View>
       <StatusBadge status={status} colors={colors} />
       {children}
@@ -149,19 +155,23 @@ const gc = StyleSheet.create({
   editBtn: { padding: 4 },
 });
 
-// ── Absolutely-positioned overlay (replaces Modal for web reliability) ────────
+// ── Absolutely-positioned overlay with KAV inside ─────────────────────────────
 function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
-    <View style={ov.backdrop} pointerEvents="box-none">
-      <TouchableOpacity style={ov.dismiss} activeOpacity={1} onPress={onClose} />
-      <View style={ov.sheet}>{children}</View>
+    <View style={[ov.backdrop, { pointerEvents: "box-none" }]}>
+      <TouchableOpacity style={StyleSheet.absoluteFillObject} activeOpacity={1} onPress={onClose} />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={ov.kav}
+      >
+        {children}
+      </KeyboardAvoidingView>
     </View>
   );
 }
 const ov = StyleSheet.create({
   backdrop: { ...StyleSheet.absoluteFillObject, zIndex: 999, backgroundColor: "rgba(0,0,0,0.48)", justifyContent: "flex-end" },
-  dismiss: StyleSheet.absoluteFillObject,
-  sheet: { zIndex: 1000 },
+  kav: { width: "100%", zIndex: 1000 },
 });
 
 // ── Edit sheet (number/text input) ────────────────────────────────────────────
@@ -215,9 +225,9 @@ function LevelSheet({
   colors: typeof Colors.light; bottomInset?: number;
 }) {
   return (
-    <View style={[lv.sheet, { backgroundColor: colors.surface, paddingBottom: bottomInset + 16 }]}>
+    <View style={[lv.sheet, { backgroundColor: colors.surface, paddingBottom: bottomInset + 20 }]}>
       <Text style={[es.title, { color: colors.text }]}>Nível de inglês atual</Text>
-      <View style={{ gap: 6 }}>
+      <View style={lv.grid}>
         {INGLES_LEVELS.map((lvl) => {
           const active = current === lvl;
           return (
@@ -225,12 +235,12 @@ function LevelSheet({
               key={lvl}
               onPress={() => onSelect(lvl)}
               style={[
-                lv.row,
-                { backgroundColor: active ? colors.tint + "22" : colors.surfaceSecondary, borderColor: active ? colors.tint : colors.border },
+                lv.gridBtn,
+                { backgroundColor: active ? colors.tint : colors.surfaceSecondary, borderColor: active ? colors.tint : colors.border },
               ]}
             >
-              <Text style={[lv.txt, { color: active ? colors.tint : colors.text }]}>{lvl}</Text>
-              {active && <Feather name="check" size={16} color={colors.tint} />}
+              <Text style={[lv.gridTxt, { color: active ? "#fff" : colors.text }]}>{lvl}</Text>
+              {active && <Feather name="check" size={14} color="#fff" />}
             </TouchableOpacity>
           );
         })}
@@ -239,9 +249,10 @@ function LevelSheet({
   );
 }
 const lv = StyleSheet.create({
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1 },
-  txt: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 16 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  gridBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, width: "47%", paddingVertical: 18, borderRadius: 12, borderWidth: 1.5 },
+  gridTxt: { fontSize: 20, fontFamily: "Inter_700Bold" },
 });
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -457,10 +468,7 @@ export default function MetasScreen() {
   const activeEdit = editKey ? EDIT_CFG[editKey] : null;
 
   return (
-    <KeyboardAvoidingView
-      style={[sc.container, { backgroundColor: colors.background }]}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-    >
+    <View style={[sc.container, { backgroundColor: colors.background }]}>
       <View
         style={[
           sc.header,
@@ -616,22 +624,21 @@ export default function MetasScreen() {
             titulo="Desenvolvendo algum projeto à parte"
             colors={colors}
             checked={projetoConq}
-            onPress={() => toggleBinary(projetoMeta, projetoConq, "projetos", "Desenvolvendo algum projeto à parte")}
+            onPress={projetoConq ? undefined : () => toggleBinary(projetoMeta, projetoConq, "projetos", "Desenvolvendo algum projeto à parte")}
+            onCheckPress={projetoConq ? () => toggleBinary(projetoMeta, projetoConq, "projetos", "Desenvolvendo algum projeto à parte") : undefined}
           >
             {projetoConq ? (
-              <View onStartShouldSetResponder={() => true}>
-                <TextInput
-                  style={[
-                    sc.projetoInput,
-                    { backgroundColor: colors.surfaceSecondary, color: colors.text, borderColor: colors.border },
-                  ]}
-                  placeholder="Nome do projeto..."
-                  placeholderTextColor={colors.textMuted}
-                  value={projetoName}
-                  onChangeText={setProjetoName}
-                  onBlur={handleProjetoBlur}
-                />
-              </View>
+              <TextInput
+                style={[
+                  sc.projetoInput,
+                  { backgroundColor: colors.surfaceSecondary, color: colors.text, borderColor: colors.border },
+                ]}
+                placeholder="Nome do projeto..."
+                placeholderTextColor={colors.textMuted}
+                value={projetoName}
+                onChangeText={setProjetoName}
+                onBlur={handleProjetoBlur}
+              />
             ) : (
               <Text style={[sc.det, { color: colors.textMuted }]}>Toque para marcar como ativo</Text>
             )}
@@ -665,7 +672,7 @@ export default function MetasScreen() {
           />
         </Overlay>
       )}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -673,7 +680,7 @@ const sc = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 32, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
-  scroll: { padding: 16, paddingBottom: 56, gap: 10 },
+  scroll: { padding: 16, paddingBottom: 120, gap: 10 },
   sec: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 0.8, marginTop: 18, marginBottom: 2 },
   det: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
   bigVal: { fontSize: 22, fontFamily: "Inter_700Bold" },

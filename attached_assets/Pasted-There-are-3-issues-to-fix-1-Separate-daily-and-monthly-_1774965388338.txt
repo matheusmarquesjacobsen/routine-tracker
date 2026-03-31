@@ -1,0 +1,48 @@
+There are 3 issues to fix:
+1. Separate daily and monthly check-ins completely:
+The check-in tab should have TWO clearly separated sections:
+Section 1 — "Check-in do dia" (daily):
+
+Fitness: Treinou hoje? / Dormiu 7h? / Alimentação (collapsible with 5 meal toggles)
+Trabalho: Nível de energia slider (1-10) / Principal avanço do dia (text input)
+Conhecimento: Leu notícias? / Leu 10 páginas? / Praticou inglês?
+Marca Pessoal: Fez post no LinkedIn?
+Save button: "Salvar check-in do dia"
+
+Section 2 — "Check-in do mês" (monthly, shown separately below with a distinct header and different background color to visually separate it):
+
+Financeiro: Quanto guardou esse mês? (R)/Saldototalatual(R) / Saldo total atual (R
+)/Saldototalatual(R)
+
+Saúde: Realizou consulta ou exame? / Tratamento do estômago em dia?
+Projetos à parte: Trabalhou em algum projeto? / Qual projeto e o que avançou? (text, only shown if previous is yes)
+Fitness mensal: Qual seu BF% atual? (number) / Quantos livros leu no total em 2026? (number)
+Marca pessoal mensal: Seguidores LinkedIn este mês (number) / Impressões mensais (number)
+Save button: "Salvar check-in do mês"
+
+Notifications:
+
+Daily notification at 8am every day: "Bom dia! Hora de fazer seu check-in de hoje."
+Monthly notification at 8am on the 5th of each month: "Check-in do mês disponível! Reserve 2 minutos para atualizar suas metas."
+
+
+2. Fix all modals in Metas tab — missing Save button:
+Every modal that opens a keyboard (Reserva financeira, BF%, Livros, Seguidores, Impressões) is missing a working Save/Confirmar button. Fix for ALL of them:
+
+Use KeyboardAvoidingView behavior="padding"
+Show a prominent "Salvar" button ABOVE the keyboard, always visible
+On tap Save: write to Supabase, close modal, immediately refresh the card value
+Also add a "Cancelar" text button below Save
+
+For the Inglês level selector:
+
+Do NOT use a scrollable list inside a small modal
+Instead show all 6 options (A1/A2/B1/B2/C1/C2) as large tappable buttons in a 2-column grid inside the modal — no scrolling needed, all options visible at once
+
+
+3. Fix "Desenvolvendo algum projeto à parte" card in Metas:
+
+The card is being cut off and the toggle is not tappable
+Fix: ensure the card has enough height to show the full title + toggle circle on the right
+When toggled to active, show a small inline text input for project name directly on the card (not in a modal)
+Make sure the Projetos à parte section scrolls fully into view — add extra bottom padding to the scroll view so the last cards are never hidden behind the tab bar

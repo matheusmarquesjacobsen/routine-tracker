@@ -453,29 +453,38 @@ export default function MetasScreen() {
 
     const { area, titulo, kw, updates } = cfg;
 
+    console.log("[Save] 1. Triggered. editKey:", editKey, "| value:", num, "| area:", area, "| kw:", kw);
+
     // Find existing by area + keyword match (never relies on exact titulo)
-    const existing = metasRef.current.find(
+    const allMetas = metasRef.current;
+    console.log("[Save] 2. metasRef has", allMetas.length, "records:", allMetas.map((m) => `${m.id.slice(0, 8)}|${m.area}|${m.titulo}`).join(" / "));
+
+    const existing = allMetas.find(
       (m) => !m.id.startsWith("tmp_") &&
         normalize(m.area ?? "") === normalize(area) &&
         normalize(m.titulo ?? "").includes(kw)
     );
 
+    console.log("[Save] 3. Existing record found:", existing ? `${existing.id} | ${existing.titulo} | valor_atual=${existing.valor_atual}` : "NONE");
+
     if (existing) {
       // Optimistic update immediately
       setMetas((prev) => prev.map((m) => m.id === existing.id ? { ...m, ...updates } : m));
-      const { error } = await supabase.from("metas").update(updates).eq("id", existing.id);
+      console.log("[Save] 4. Calling supabase UPDATE on id:", existing.id, "| payload:", JSON.stringify(updates));
+      const { data, error } = await supabase.from("metas").update(updates).eq("id", existing.id).select();
+      console.log("[Save] 5. Supabase response - data:", JSON.stringify(data), "| error:", error ? JSON.stringify(error) : "null");
       if (error) {
-        console.error("[Metas] update error:", error);
         Alert.alert("Erro ao salvar", error.message);
         return;
       }
     } else {
+      console.log("[Save] 4. No existing record — calling INSERT:", area, titulo, updates);
       const { data, error } = await supabase
         .from("metas")
         .insert({ area, titulo, tipo_resposta: "number", frequencia: "", ...updates })
         .select().single();
+      console.log("[Save] 5. Supabase INSERT response - data:", JSON.stringify(data), "| error:", error ? JSON.stringify(error) : "null");
       if (error) {
-        console.error("[Metas] insert error:", error);
         Alert.alert("Erro ao salvar", error.message);
         return;
       }

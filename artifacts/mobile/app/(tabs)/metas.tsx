@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -165,14 +166,14 @@ const ov = StyleSheet.create({
 
 // ── Edit sheet (number/text input) ────────────────────────────────────────────
 function EditSheet({
-  title, placeholder, keyboardType = "numeric", onSave, onClose, colors,
+  title, placeholder, keyboardType = "numeric", onSave, onClose, colors, bottomInset = 0,
 }: {
   title: string; placeholder: string; keyboardType?: "default" | "numeric" | "decimal-pad";
-  onSave: (v: string) => void; onClose: () => void; colors: typeof Colors.light;
+  onSave: (v: string) => void; onClose: () => void; colors: typeof Colors.light; bottomInset?: number;
 }) {
   const [val, setVal] = useState("");
   return (
-    <View style={[es.sheet, { backgroundColor: colors.surface }]}>
+    <View style={[es.sheet, { backgroundColor: colors.surface, paddingBottom: bottomInset + 24 }]}>
       <Text style={[es.title, { color: colors.text }]}>{title}</Text>
       <TextInput
         style={[es.input, { backgroundColor: colors.surfaceSecondary, color: colors.text, borderColor: colors.border }]}
@@ -198,7 +199,7 @@ function EditSheet({
   );
 }
 const es = StyleSheet.create({
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40, gap: 16 },
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, gap: 16 },
   title: { fontSize: 17, fontFamily: "Inter_700Bold" },
   input: { borderRadius: 10, borderWidth: 1, padding: 14, fontSize: 16, fontFamily: "Inter_400Regular" },
   row: { flexDirection: "row", gap: 12 },
@@ -208,14 +209,15 @@ const es = StyleSheet.create({
 
 // ── Level picker sheet ────────────────────────────────────────────────────────
 function LevelSheet({
-  current, onSelect, onClose, colors,
+  current, onSelect, onClose, colors, bottomInset = 0,
 }: {
-  current: string | null; onSelect: (v: string) => void; onClose: () => void; colors: typeof Colors.light;
+  current: string | null; onSelect: (v: string) => void; onClose: () => void;
+  colors: typeof Colors.light; bottomInset?: number;
 }) {
   return (
-    <View style={[es.sheet, { backgroundColor: colors.surface }]}>
+    <View style={[lv.sheet, { backgroundColor: colors.surface, paddingBottom: bottomInset + 16 }]}>
       <Text style={[es.title, { color: colors.text }]}>Nível de inglês atual</Text>
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 6 }}>
         {INGLES_LEVELS.map((lvl) => {
           const active = current === lvl;
           return (
@@ -237,7 +239,8 @@ function LevelSheet({
   );
 }
 const lv = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 14, borderRadius: 10, borderWidth: 1 },
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 12 },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1 },
   txt: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
 });
 
@@ -384,11 +387,15 @@ export default function MetasScreen() {
   // ── Binary toggle ─────────────────────────────────────────────────────────
   const toggleBinary = (meta: Meta | undefined, conq: boolean, area: string, titulo: string) => {
     const newVal = conq ? 0 : 1;
-    if (meta && !meta.id.startsWith("tmp_")) {
-      // Optimistic update
+    if (meta) {
+      // Always update state immediately (optimistic) — works for both real and tmp IDs
       setMetas((prev) => prev.map((m) => (m.id === meta.id ? { ...m, valor_atual: newVal } : m)));
-      supabase.from("metas").update({ valor_atual: newVal }).eq("id", meta.id).then(() => {});
+      // Only sync to Supabase if it's a real (non-temp) record
+      if (!meta.id.startsWith("tmp_")) {
+        supabase.from("metas").update({ valor_atual: newVal }).eq("id", meta.id).then(() => {});
+      }
     } else {
+      // No record yet: create temp optimistically and insert to Supabase
       const temp: Meta = {
         id: `tmp_${Date.now()}`, area, titulo, tipo_resposta: "boolean",
         frequencia: "", valor_alvo: 1, valor_atual: newVal, unidade: null,
@@ -450,7 +457,10 @@ export default function MetasScreen() {
   const activeEdit = editKey ? EDIT_CFG[editKey] : null;
 
   return (
-    <View style={[sc.container, { backgroundColor: colors.background }]}>
+    <KeyboardAvoidingView
+      style={[sc.container, { backgroundColor: colors.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <View
         style={[
           sc.header,
@@ -640,6 +650,7 @@ export default function MetasScreen() {
             onSave={handleEditSave}
             onClose={() => setEditKey(null)}
             colors={colors}
+            bottomInset={insets.bottom}
           />
         </Overlay>
       )}
@@ -650,10 +661,11 @@ export default function MetasScreen() {
             onSelect={handleInglesLevel}
             onClose={() => setLevelOpen(false)}
             colors={colors}
+            bottomInset={insets.bottom}
           />
         </Overlay>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

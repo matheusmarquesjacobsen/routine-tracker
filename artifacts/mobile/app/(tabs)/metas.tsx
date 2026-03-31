@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   ScrollView,
   StyleSheet,
@@ -279,6 +280,7 @@ export default function MetasScreen() {
   const [projetoName, setProjetoName] = useState("");
   const [editKey, setEditKey] = useState<EditKey | null>(null);
   const [levelOpen, setLevelOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   // Keep ref in sync so handlers see latest metas without stale closures
   useEffect(() => { metasRef.current = metas; }, [metas]);
@@ -355,7 +357,7 @@ export default function MetasScreen() {
   const meiaConq = (meiaMeta?.valor_atual ?? 0) >= 1;
   const frezzeMeta = findMeta("projetos", "frezze");
   const frezzeConq = (frezzeMeta?.valor_atual ?? 0) >= 1;
-  const projetoMeta = metas.find((m) => m.area?.toLowerCase().includes("projeto") && m.titulo?.toLowerCase().includes("paralelo"));
+  const projetoMeta = metas.find((m) => m.area?.toLowerCase().replace(/[ã]/g, "a") === "projetos" && !m.titulo?.toLowerCase().includes("frezze"));
   const projetoConq = (projetoMeta?.valor_atual ?? 0) >= 1;
 
   // ── Optimistic upsert ─────────────────────────────────────────────────────
@@ -421,34 +423,89 @@ export default function MetasScreen() {
     }
   };
 
-  // ── Edit save ─────────────────────────────────────────────────────────────
-  const handleEditSave = (raw: string) => {
+  // ── Edit save (async, awaited, with error handling + toast) ──────────────
+  const handleEditSave = async (raw: string) => {
     if (!editKey) return;
     const num = parseFloat(raw.replace(",", "."));
     if (isNaN(num)) { setEditKey(null); return; }
+
+    let area: string, titulo: string, updates: Partial<Meta>;
     switch (editKey) {
       case "financeiro":
-        applyMetaUpdate("financeiro", "Reserva de R$ 60k", { valor_atual: num, valor_alvo: 60000 });
-        syncMetaRemote("financeiro", "Reserva de R$ 60k", { valor_atual: num, valor_alvo: 60000 });
+        area = "financeiro"; titulo = "Reserva de R$ 60k";
+        updates = { valor_atual: num, valor_alvo: 60000 };
         break;
       case "bf":
-        applyMetaUpdate("fitness", "BF% atual", { valor_atual: num, valor_alvo: 11 });
-        syncMetaRemote("fitness", "BF% atual", { valor_atual: num, valor_alvo: 11 });
+        area = "fitness"; titulo = "BF% atual";
+        updates = { valor_atual: num, valor_alvo: 11 };
         break;
       case "livros":
-        applyMetaUpdate("conhecimento", "Livros 2026", { valor_atual: num, valor_alvo: 12 });
-        syncMetaRemote("conhecimento", "Livros 2026", { valor_atual: num, valor_alvo: 12 });
+        area = "conhecimento"; titulo = "Livros 2026";
+        updates = { valor_atual: num, valor_alvo: 12 };
         break;
       case "linkedin_seg":
-        applyMetaUpdate("marca_pessoal", "Seguidores LinkedIn", { valor_atual: num });
-        syncMetaRemote("marca_pessoal", "Seguidores LinkedIn", { valor_atual: num });
+        area = "marca_pessoal"; titulo = "Seguidores LinkedIn";
+        updates = { valor_atual: num };
         break;
       case "linkedin_imp":
-        applyMetaUpdate("marca_pessoal", "Impressoes LinkedIn", { valor_atual: num });
-        syncMetaRemote("marca_pessoal", "Impressoes LinkedIn", { valor_atual: num });
+        area = "marca_pessoal"; titulo = "Impressoes LinkedIn";
+        updates = { valor_atual: num };
         break;
+      default:
+        setEditKey(null);
+        return;
     }
+
+    // Optimistic update for instant UI feedback
+    applyMetaUpdate(area, titulo, updates);
     setEditKey(null);
+
+    // Find existing record from the ref (avoids stale closure)
+    const existing = metasRef.current.find(
+      (m) =>
+        m.area?.toLowerCase().replace(/[úü]/g, "u").replace(/[ã]/g, "a") ===
+          area.toLowerCase().replace(/[úü]/g, "u").replace(/[ã]/g, "a") &&
+        m.titulo?.toLowerCase().includes(titulo.split(" ")[0].toLowerCase())
+    );
+
+    let saveError: string | null = null;
+    if (existing && !existing.id.startsWith("tmp_")) {
+      console.log("[Metas] updating existing:", existing.id, updates);
+      const { error } = await supabase.from("metas").update(updates).eq("id", existing.id);
+      if (error) { console.error("[Metas] update error:", error); saveError = error.message; }
+    } else {
+      console.log("[Metas] inserting new meta:", area, titulo, updates);
+      const { data, error } = await supabase
+        .from("metas")
+        .insert({ area, titulo, tipo_resposta: "number", ...updates })
+        .select()
+        .single();
+      if (error) { console.error("[Metas] insert error:", error); saveError = error.message; }
+      else if (data) {
+        setMetas((prev) => {
+          const tmp = prev.find((m) => m.id.startsWith("tmp_") && m.area === area);
+          if (tmp) return prev.map((m) => (m.id === tmp.id ? (data as Meta) : m));
+          return [...prev, data as Meta];
+        });
+      }
+    }
+
+    if (saveError) {
+      Alert.alert("Erro ao salvar", saveError);
+      return;
+    }
+
+    // Force full refresh from Supabase
+    const { data: fresh, error: fetchErr } = await supabase.from("metas").select("*");
+    if (fetchErr) {
+      console.error("[Metas] refresh error:", fetchErr);
+    } else if (fresh) {
+      setMetas(fresh as Meta[]);
+    }
+
+    // Show toast
+    setToast("Valor atualizado!");
+    setTimeout(() => setToast(null), 2000);
   };
 
   const handleInglesLevel = (level: string) => {
@@ -672,9 +729,25 @@ export default function MetasScreen() {
           />
         </Overlay>
       )}
+
+      {/* Toast notification */}
+      {toast != null && (
+        <View style={[tc.wrap, { pointerEvents: "none" }]}>
+          <View style={[tc.toast, { backgroundColor: colors.tint }]}>
+            <Feather name="check-circle" size={15} color="#fff" />
+            <Text style={tc.txt}>{toast}</Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
+
+const tc = StyleSheet.create({
+  wrap: { ...StyleSheet.absoluteFillObject, zIndex: 2000, justifyContent: "flex-end", alignItems: "center", paddingBottom: 100 },
+  toast: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24 },
+  txt: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+});
 
 const sc = StyleSheet.create({
   container: { flex: 1 },

@@ -1,0 +1,29 @@
+Claro, manda isso para o agente:
+
+Fix these 5 issues:
+1. Check-in tab — use header tabs instead of stacked sections:
+Replace the current layout with two sub-tabs at the top of the Check-in screen (same style as the Histórico tab uses for Quantitativo/Qualitativo):
+
+Tab 1: "Diário" — shows all daily check-in fields + "Salvar check-in do dia" button
+Tab 2: "Mensal" — shows all monthly check-in fields + "Salvar check-in do mês" button
+The user switches between them by tapping the tab. Default tab is "Diário".
+
+2. Fix Reserva financeira save — data is not persisting:
+Debug the save function for the Reserva card. The issue is likely one of:
+
+The Supabase update query is failing silently (add console.log of error)
+The card is not re-fetching data after save (force a data refresh after successful save)
+The modal is closing before the async save completes (await the save before closing)
+Fix: ensure the save is awaited, handle and log any Supabase errors, and force the goals list to reload after save. Show a brief success toast "Valor atualizado!" when save succeeds.
+
+3. Fix Inglês level selector modal:
+Stop using a list or scroll for the level options. Render all 6 options (A1 / A2 / B1 / B2 / C1 / C2) as a 2x3 grid of large tappable buttons inside the modal. Each button is at least 60px tall, full width divided in 2 columns, with the level text centered. No scrolling. All 6 options must be visible at once without any overflow.
+4. Fix Impressões mensais save — same issue as Reserva:
+Apply the same debug and fix as item 2 above. Await the save, log errors, force refresh, show success toast.
+5. Fix "Desenvolvendo algum projeto à parte" toggle:
+The button is visible but not responding to taps. The issue is likely a parent view intercepting the touch. Fix:
+
+Wrap the toggle in a dedicated TouchableOpacity with explicit onPress handler
+Make sure no parent ScrollView or other view is consuming the touch event
+Test: tapping the card or the circle should toggle between Pendente and Em andamento
+When toggled to Em andamento, show a TextInput inline on the card for project name

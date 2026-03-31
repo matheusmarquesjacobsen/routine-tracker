@@ -25,6 +25,7 @@ import { supabase } from "@/lib/supabase";
 import { setupNotifications } from "@/lib/notifications";
 
 type FeatherName = ComponentProps<typeof Feather>["name"];
+type CheckinTab = "Diário" | "Mensal";
 
 function localTodayLabel(): string {
   const d = new Date();
@@ -37,6 +38,35 @@ function currentMonthKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
+
+// ── Sub-tab bar (same pattern as Histórico) ──────────────────────────────────
+function SubTabBar({
+  tabs, active, onSelect, colors,
+}: {
+  tabs: CheckinTab[];
+  active: CheckinTab;
+  onSelect: (t: CheckinTab) => void;
+  colors: typeof Colors.light;
+}) {
+  return (
+    <View style={[stb.bar, { borderBottomColor: colors.border, backgroundColor: colors.background }]}>
+      {tabs.map((t) => (
+        <TouchableOpacity
+          key={t}
+          onPress={() => onSelect(t)}
+          style={[stb.tab, active === t && { borderBottomColor: colors.tint, borderBottomWidth: 2 }]}
+        >
+          <Text style={[stb.label, { color: active === t ? colors.tint : colors.textMuted }]}>{t}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+const stb = StyleSheet.create({
+  bar: { flexDirection: "row", borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
+  tab: { paddingHorizontal: 16, paddingVertical: 12, marginBottom: -StyleSheet.hairlineWidth },
+  label: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+});
 
 // ── Shared UI components ──────────────────────────────────────────────────────
 
@@ -205,7 +235,7 @@ function SaveButton({ onPress, loading, saved, label, colors }: {
   );
 }
 const sv = StyleSheet.create({
-  btn: { marginHorizontal: 16, marginTop: 20, borderRadius: 14, paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  btn: { marginHorizontal: 16, marginTop: 20, marginBottom: 8, borderRadius: 14, paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   txt: { color: "#fff", fontSize: 16, fontFamily: "Inter_700Bold" },
 });
 
@@ -243,6 +273,8 @@ export default function CheckinScreen() {
   const insets = useSafeAreaInsets();
   const { form, setField, isSaving, savedToday, error, save } = useCheckin();
   const isWeb = Platform.OS === "web";
+
+  const [tab, setTab] = useState<CheckinTab>("Diário");
 
   const [monthly, setMonthly] = useState<MonthlyForm>(defaultMonthly());
   const [monthlyId, setMonthlyId] = useState<string | null>(null);
@@ -328,180 +360,172 @@ export default function CheckinScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={[s.flex, { backgroundColor: colors.background }]} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <ScrollView
-        contentContainerStyle={[s.scroll, { paddingTop: isWeb ? 64 : insets.top + 16, paddingBottom: insets.bottom + 120 }]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Header */}
+    <View style={[s.flex, { backgroundColor: colors.background }]}>
+      {/* Fixed header */}
+      <View style={[s.header, { paddingTop: isWeb ? 64 : insets.top + 16, backgroundColor: colors.background, borderBottomColor: colors.border }]}>
         <View style={s.headerRow}>
           <View>
             <Text style={[s.dateText, { color: colors.textMuted }]}>{localTodayLabel()}</Text>
             <Text style={[s.screenTitle, { color: colors.text }]}>Check-in</Text>
           </View>
-          {savedToday && (
+          {(tab === "Diário" ? savedToday : savedMonthly) && (
             <View style={[s.savedBadge, { backgroundColor: colors.success + "22" }]}>
               <Feather name="check-circle" size={14} color={colors.success} />
-              <Text style={[s.savedText, { color: colors.success }]}>Salvo hoje</Text>
+              <Text style={[s.savedText, { color: colors.success }]}>Salvo</Text>
             </View>
           )}
         </View>
+      </View>
 
-        {/* ── DAILY SECTION ─────────────────────────────────────────────── */}
-        <View style={[s.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={[s.sectionTitleRow, { borderBottomColor: colors.border }]}>
-            <Feather name="sun" size={16} color={colors.tint} />
-            <Text style={[s.sectionTitle, { color: colors.text }]}>Check-in do dia</Text>
-            <Text style={[s.sectionSubtitle, { color: colors.textMuted }]}>{localTodayLabel()}</Text>
-          </View>
+      {/* Sub-tab bar */}
+      <SubTabBar
+        tabs={["Diário", "Mensal"]}
+        active={tab}
+        onSelect={setTab}
+        colors={colors}
+      />
 
-          <SectionHeader label="Fitness" icon="activity" colors={colors} />
-          <BoolToggle label="Treinou hoje?" value={form.treinou} onChange={(v) => setField("treinou", v)} colors={colors} />
-          <Divider colors={colors} />
-          <BoolToggle label="Dormiu 7h?" value={form.dormiu_7h} onChange={(v) => setField("dormiu_7h", v)} colors={colors} />
-          <Divider colors={colors} />
-          <View style={{ paddingVertical: 4 }}>
-            <CollapsibleAlimentacao form={form} setField={setField} colors={colors} />
-          </View>
-
-          <SectionHeader label="Trabalho" icon="briefcase" colors={colors} />
-          <EnergiaSlider value={form.energia_trabalho ?? 5} onChange={(v) => setField("energia_trabalho", v)} colors={colors} />
-          <Divider colors={colors} />
-          <TextRow
-            label="Principal avanço do dia"
-            value={form.avanco_dia ?? ""}
-            onChange={(v) => setField("avanco_dia", v || null)}
-            placeholder="O que foi conquistado hoje?"
-            multiline
-            colors={colors}
-          />
-
-          <SectionHeader label="Conhecimento" icon="book-open" colors={colors} />
-          <BoolToggle label="Leu notícias hoje?" value={form.leu_noticias} onChange={(v) => setField("leu_noticias", v)} colors={colors} />
-          <Divider colors={colors} />
-          <BoolToggle label="Leu 10 páginas do livro?" value={form.leu_10_paginas} onChange={(v) => setField("leu_10_paginas", v)} colors={colors} />
-          <Divider colors={colors} />
-          <BoolToggle label="Praticou inglês hoje?" value={form.praticou_ingles} onChange={(v) => setField("praticou_ingles", v)} colors={colors} />
-
-          <SectionHeader label="Marca Pessoal" icon="linkedin" colors={colors} />
-          <BoolToggle label="Fez post no LinkedIn hoje?" value={form.post_linkedin} onChange={(v) => setField("post_linkedin", v)} colors={colors} />
-
-          <SaveButton onPress={handleSaveDaily} loading={isSaving} saved={savedToday} label="check-in do dia" colors={colors} />
-          {error != null && <Text style={[s.errText, { color: colors.danger }]}>{error}</Text>}
-        </View>
-
-        {/* ── MONTHLY SECTION ───────────────────────────────────────────── */}
-        <View style={[s.sectionCard, { backgroundColor: colors.surfaceSecondary, borderColor: colors.tint + "30" }]}>
-          <View style={[s.sectionTitleRow, { borderBottomColor: colors.tint + "30" }]}>
-            <Feather name="calendar" size={16} color={colors.tint} />
-            <Text style={[s.sectionTitle, { color: colors.text }]}>Check-in do mês</Text>
-            {savedMonthly && (
-              <View style={[s.savedBadge, { backgroundColor: colors.success + "22" }]}>
-                <Feather name="check-circle" size={12} color={colors.success} />
-                <Text style={[s.savedText, { color: colors.success, fontSize: 11 }]}>Salvo</Text>
-              </View>
-            )}
-          </View>
-
-          <SectionHeader label="Financeiro" icon="dollar-sign" colors={colors} />
-          <TextRow
-            label="Quanto guardou esse mês? (R$)"
-            value={monthly.poupanca_mes != null ? String(monthly.poupanca_mes) : ""}
-            onChange={(v) => setM("poupanca_mes", v ? Number(v) : null)}
-            placeholder="0,00"
-            keyboardType="decimal-pad"
-            colors={colors}
-          />
-          <Divider colors={colors} />
-          <TextRow
-            label="Saldo total atual (R$)"
-            value={monthly.saldo_total != null ? String(monthly.saldo_total) : ""}
-            onChange={(v) => setM("saldo_total", v ? Number(v) : null)}
-            placeholder="0,00"
-            keyboardType="decimal-pad"
-            colors={colors}
-          />
-
-          <SectionHeader label="Saúde" icon="heart" colors={colors} />
-          <BoolToggle label="Realizou consulta ou exame?" value={monthly.realizou_consulta} onChange={(v) => setM("realizou_consulta", v)} colors={colors} />
-          <Divider colors={colors} />
-          <BoolToggle label="Tratamento do estômago em dia?" value={monthly.tratamento_estomago} onChange={(v) => setM("tratamento_estomago", v)} colors={colors} />
-
-          <SectionHeader label="Projetos à Parte" icon="layers" colors={colors} />
-          <BoolToggle label="Trabalhou em algum projeto?" value={monthly.trabalhou_projeto} onChange={(v) => setM("trabalhou_projeto", v)} colors={colors} />
-          {monthly.trabalhou_projeto === true && (
+      {/* Scrollable content with keyboard avoidance */}
+      <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+        <ScrollView
+          contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 100 }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {tab === "Diário" ? (
             <>
+              <SectionHeader label="Fitness" icon="activity" colors={colors} />
+              <BoolToggle label="Treinou hoje?" value={form.treinou} onChange={(v) => setField("treinou", v)} colors={colors} />
+              <Divider colors={colors} />
+              <BoolToggle label="Dormiu 7h?" value={form.dormiu_7h} onChange={(v) => setField("dormiu_7h", v)} colors={colors} />
+              <Divider colors={colors} />
+              <View style={{ paddingVertical: 4 }}>
+                <CollapsibleAlimentacao form={form} setField={setField} colors={colors} />
+              </View>
+
+              <SectionHeader label="Trabalho" icon="briefcase" colors={colors} />
+              <EnergiaSlider value={form.energia_trabalho ?? 5} onChange={(v) => setField("energia_trabalho", v)} colors={colors} />
               <Divider colors={colors} />
               <TextRow
-                label="Qual projeto e o que avançou?"
-                value={monthly.qual_projeto ?? ""}
-                onChange={(v) => setM("qual_projeto", v || null)}
-                placeholder="Descreva o projeto e o progresso..."
+                label="Principal avanço do dia"
+                value={form.avanco_dia ?? ""}
+                onChange={(v) => setField("avanco_dia", v || null)}
+                placeholder="O que foi conquistado hoje?"
                 multiline
                 colors={colors}
               />
+
+              <SectionHeader label="Conhecimento" icon="book-open" colors={colors} />
+              <BoolToggle label="Leu notícias hoje?" value={form.leu_noticias} onChange={(v) => setField("leu_noticias", v)} colors={colors} />
+              <Divider colors={colors} />
+              <BoolToggle label="Leu 10 páginas do livro?" value={form.leu_10_paginas} onChange={(v) => setField("leu_10_paginas", v)} colors={colors} />
+              <Divider colors={colors} />
+              <BoolToggle label="Praticou inglês hoje?" value={form.praticou_ingles} onChange={(v) => setField("praticou_ingles", v)} colors={colors} />
+
+              <SectionHeader label="Marca Pessoal" icon="linkedin" colors={colors} />
+              <BoolToggle label="Fez post no LinkedIn hoje?" value={form.post_linkedin} onChange={(v) => setField("post_linkedin", v)} colors={colors} />
+
+              <SaveButton onPress={handleSaveDaily} loading={isSaving} saved={savedToday} label="check-in do dia" colors={colors} />
+              {error != null && <Text style={[s.errText, { color: colors.danger }]}>{error}</Text>}
+            </>
+          ) : (
+            <>
+              <SectionHeader label="Financeiro" icon="dollar-sign" colors={colors} />
+              <TextRow
+                label="Quanto guardou esse mês? (R$)"
+                value={monthly.poupanca_mes != null ? String(monthly.poupanca_mes) : ""}
+                onChange={(v) => setM("poupanca_mes", v ? Number(v) : null)}
+                placeholder="0,00"
+                keyboardType="decimal-pad"
+                colors={colors}
+              />
+              <Divider colors={colors} />
+              <TextRow
+                label="Saldo total atual (R$)"
+                value={monthly.saldo_total != null ? String(monthly.saldo_total) : ""}
+                onChange={(v) => setM("saldo_total", v ? Number(v) : null)}
+                placeholder="0,00"
+                keyboardType="decimal-pad"
+                colors={colors}
+              />
+
+              <SectionHeader label="Saúde" icon="heart" colors={colors} />
+              <BoolToggle label="Realizou consulta ou exame?" value={monthly.realizou_consulta} onChange={(v) => setM("realizou_consulta", v)} colors={colors} />
+              <Divider colors={colors} />
+              <BoolToggle label="Tratamento do estômago em dia?" value={monthly.tratamento_estomago} onChange={(v) => setM("tratamento_estomago", v)} colors={colors} />
+
+              <SectionHeader label="Projetos à Parte" icon="layers" colors={colors} />
+              <BoolToggle label="Trabalhou em algum projeto?" value={monthly.trabalhou_projeto} onChange={(v) => setM("trabalhou_projeto", v)} colors={colors} />
+              {monthly.trabalhou_projeto === true && (
+                <>
+                  <Divider colors={colors} />
+                  <TextRow
+                    label="Qual projeto e o que avançou?"
+                    value={monthly.qual_projeto ?? ""}
+                    onChange={(v) => setM("qual_projeto", v || null)}
+                    placeholder="Descreva o projeto e o progresso..."
+                    multiline
+                    colors={colors}
+                  />
+                </>
+              )}
+
+              <SectionHeader label="Fitness — Métricas do mês" icon="activity" colors={colors} />
+              <TextRow
+                label="% de gordura atual (BF%)"
+                value={monthly.bf_atual != null ? String(monthly.bf_atual) : ""}
+                onChange={(v) => setM("bf_atual", v ? Number(v) : null)}
+                placeholder="Ex: 14.5"
+                keyboardType="decimal-pad"
+                colors={colors}
+              />
+              <Divider colors={colors} />
+              <TextRow
+                label="Quantos livros você leu este mês?"
+                value={monthly.livros_mes != null ? String(monthly.livros_mes) : ""}
+                onChange={(v) => setM("livros_mes", v ? Number(v) : null)}
+                placeholder="0"
+                keyboardType="number-pad"
+                colors={colors}
+              />
+
+              <SectionHeader label="Marca Pessoal — Métricas do mês" icon="bar-chart-2" colors={colors} />
+              <TextRow
+                label="Seguidores no LinkedIn (total atual)"
+                value={monthly.linkedin_seguidores != null ? String(monthly.linkedin_seguidores) : ""}
+                onChange={(v) => setM("linkedin_seguidores", v ? Number(v) : null)}
+                placeholder="Ex: 1250"
+                keyboardType="number-pad"
+                colors={colors}
+              />
+              <Divider colors={colors} />
+              <TextRow
+                label="Impressões mensais no LinkedIn"
+                value={monthly.linkedin_impressoes != null ? String(monthly.linkedin_impressoes) : ""}
+                onChange={(v) => setM("linkedin_impressoes", v ? Number(v) : null)}
+                placeholder="Ex: 4800"
+                keyboardType="number-pad"
+                colors={colors}
+              />
+
+              <SaveButton onPress={handleSaveMonthly} loading={isSavingMonthly} saved={savedMonthly} label="check-in do mês" colors={colors} />
+              {monthlyError != null && <Text style={[s.errText, { color: colors.danger }]}>{monthlyError}</Text>}
             </>
           )}
-
-          <SectionHeader label="Fitness — Métricas do mês" icon="activity" colors={colors} />
-          <TextRow
-            label="% de gordura atual (BF%)"
-            value={monthly.bf_atual != null ? String(monthly.bf_atual) : ""}
-            onChange={(v) => setM("bf_atual", v ? Number(v) : null)}
-            placeholder="Ex: 14.5"
-            keyboardType="decimal-pad"
-            colors={colors}
-          />
-          <Divider colors={colors} />
-          <TextRow
-            label="Quantos livros você leu este mês?"
-            value={monthly.livros_mes != null ? String(monthly.livros_mes) : ""}
-            onChange={(v) => setM("livros_mes", v ? Number(v) : null)}
-            placeholder="0"
-            keyboardType="number-pad"
-            colors={colors}
-          />
-
-          <SectionHeader label="Marca Pessoal — Métricas do mês" icon="bar-chart-2" colors={colors} />
-          <TextRow
-            label="Seguidores no LinkedIn (total atual)"
-            value={monthly.linkedin_seguidores != null ? String(monthly.linkedin_seguidores) : ""}
-            onChange={(v) => setM("linkedin_seguidores", v ? Number(v) : null)}
-            placeholder="Ex: 1250"
-            keyboardType="number-pad"
-            colors={colors}
-          />
-          <Divider colors={colors} />
-          <TextRow
-            label="Impressões mensais no LinkedIn"
-            value={monthly.linkedin_impressoes != null ? String(monthly.linkedin_impressoes) : ""}
-            onChange={(v) => setM("linkedin_impressoes", v ? Number(v) : null)}
-            placeholder="Ex: 4800"
-            keyboardType="number-pad"
-            colors={colors}
-          />
-
-          <SaveButton onPress={handleSaveMonthly} loading={isSavingMonthly} saved={savedMonthly} label="check-in do mês" colors={colors} />
-          {monthlyError != null && <Text style={[s.errText, { color: colors.danger }]}>{monthlyError}</Text>}
-          <View style={{ height: 8 }} />
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flexGrow: 1, gap: 16, paddingHorizontal: 16 },
-  headerRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", paddingHorizontal: 4, marginBottom: 4 },
+  header: { paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  headerRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
   dateText: { fontSize: 13, fontFamily: "Inter_400Regular", marginBottom: 2 },
   screenTitle: { fontSize: 32, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
   savedBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, marginTop: 8 },
   savedText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
-  sectionCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden", paddingBottom: 4 },
-  sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth },
-  sectionTitle: { fontSize: 15, fontFamily: "Inter_700Bold", flex: 1 },
-  sectionSubtitle: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  errText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 8, marginBottom: 4, marginHorizontal: 16 },
+  scroll: { flexGrow: 1, paddingTop: 8 },
+  errText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 8, marginHorizontal: 16 },
 });

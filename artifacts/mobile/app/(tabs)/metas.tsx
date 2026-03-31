@@ -246,14 +246,19 @@ function LevelSheet({
           );
         })}
       </View>
+      <TouchableOpacity onPress={onClose} style={lv.cancelBtn} activeOpacity={0.7}>
+        <Text style={[lv.cancelTxt, { color: colors.textMuted }]}>Cancelar</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 const lv = StyleSheet.create({
-  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 16 },
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, gap: 16, minHeight: 440 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   gridBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, width: "47%", paddingVertical: 18, borderRadius: 12, borderWidth: 1.5 },
   gridTxt: { fontSize: 20, fontFamily: "Inter_700Bold" },
+  cancelBtn: { alignItems: "center", paddingVertical: 14 },
+  cancelTxt: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
 });
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -281,6 +286,7 @@ export default function MetasScreen() {
   const [editKey, setEditKey] = useState<EditKey | null>(null);
   const [levelOpen, setLevelOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [projetoSaved, setProjetoSaved] = useState(false);
 
   // Keep ref in sync so handlers see latest metas without stale closures
   useEffect(() => { metasRef.current = metas; }, [metas]);
@@ -295,9 +301,9 @@ export default function MetasScreen() {
     setCheckins((ckRes.data ?? []) as Checkin[]);
     setMetas(metaData);
     const proj = metaData.find(
-      (m) => m.area?.toLowerCase().includes("projeto") && m.titulo?.toLowerCase().includes("paralelo")
+      (m) => m.area?.toLowerCase().replace(/[ã]/g, "a") === "projetos" && !m.titulo?.toLowerCase().includes("frezze")
     );
-    if (proj?.unidade) setProjetoName(proj.unidade);
+    if (proj?.unidade) { setProjetoName(proj.unidade); setProjetoSaved(true); }
     setLoading(false);
   }, []);
 
@@ -383,7 +389,7 @@ export default function MetasScreen() {
       supabase.from("metas").update(updates).eq("id", existing.id).then(() => {});
     } else {
       supabase.from("metas")
-        .insert({ area, titulo, tipo_resposta: "number", ...updates })
+        .insert({ area, titulo, tipo_resposta: "number", frequencia: "", ...updates })
         .select().single()
         .then(({ data }) => {
           if (data) {
@@ -415,7 +421,7 @@ export default function MetasScreen() {
       };
       setMetas((prev) => [...prev, temp]);
       supabase.from("metas")
-        .insert({ area, titulo, tipo_resposta: "boolean", valor_alvo: 1, valor_atual: newVal })
+        .insert({ area, titulo, tipo_resposta: "boolean", frequencia: "", valor_alvo: 1, valor_atual: newVal })
         .select().single()
         .then(({ data }) => {
           if (data) setMetas((prev) => prev.map((m) => (m.id === temp.id ? (data as Meta) : m)));
@@ -429,81 +435,53 @@ export default function MetasScreen() {
     const num = parseFloat(raw.replace(",", "."));
     if (isNaN(num)) { setEditKey(null); return; }
 
-    let area: string, titulo: string, updates: Partial<Meta>;
-    switch (editKey) {
-      case "financeiro":
-        area = "financeiro"; titulo = "Reserva de R$ 60k";
-        updates = { valor_atual: num, valor_alvo: 60000 };
-        break;
-      case "bf":
-        area = "fitness"; titulo = "BF% atual";
-        updates = { valor_atual: num, valor_alvo: 11 };
-        break;
-      case "livros":
-        area = "conhecimento"; titulo = "Livros 2026";
-        updates = { valor_atual: num, valor_alvo: 12 };
-        break;
-      case "linkedin_seg":
-        area = "marca_pessoal"; titulo = "Seguidores LinkedIn";
-        updates = { valor_atual: num };
-        break;
-      case "linkedin_imp":
-        area = "marca_pessoal"; titulo = "Impressoes LinkedIn";
-        updates = { valor_atual: num };
-        break;
-      default:
-        setEditKey(null);
-        return;
-    }
-
-    // Optimistic update for instant UI feedback
-    applyMetaUpdate(area, titulo, updates);
     setEditKey(null);
 
-    // Find existing record from the ref (avoids stale closure)
+    const normalize = (s: string) =>
+      s.toLowerCase().replace(/[ãâà]/g, "a").replace(/[úü]/g, "u").replace(/[ç]/g, "c").replace(/[ó]/g, "o");
+
+    type EditCfgEntry = { area: string; titulo: string; kw: string; updates: Partial<Meta> };
+    const cfgMap: Record<EditKey, EditCfgEntry> = {
+      financeiro:   { area: "financeiro",    titulo: "Reserva de R$ 60k",     kw: "reserva",   updates: { valor_atual: num, valor_alvo: 60000 } },
+      bf:           { area: "fitness",       titulo: "BF% atual",             kw: "bf",        updates: { valor_atual: num, valor_alvo: 11 } },
+      livros:       { area: "conhecimento",  titulo: "Livros 2026",           kw: "livro",     updates: { valor_atual: num, valor_alvo: 12 } },
+      linkedin_seg: { area: "marca_pessoal", titulo: "Seguidores LinkedIn",   kw: "seguidor",  updates: { valor_atual: num } },
+      linkedin_imp: { area: "marca_pessoal", titulo: "Impressoes LinkedIn",   kw: "impressao", updates: { valor_atual: num } },
+    };
+    const cfg = cfgMap[editKey];
+    if (!cfg) return;
+
+    const { area, titulo, kw, updates } = cfg;
+
+    // Find existing by area + keyword match (never relies on exact titulo)
     const existing = metasRef.current.find(
-      (m) =>
-        m.area?.toLowerCase().replace(/[úü]/g, "u").replace(/[ã]/g, "a") ===
-          area.toLowerCase().replace(/[úü]/g, "u").replace(/[ã]/g, "a") &&
-        m.titulo?.toLowerCase().includes(titulo.split(" ")[0].toLowerCase())
+      (m) => !m.id.startsWith("tmp_") &&
+        normalize(m.area ?? "") === normalize(area) &&
+        normalize(m.titulo ?? "").includes(kw)
     );
 
-    let saveError: string | null = null;
-    if (existing && !existing.id.startsWith("tmp_")) {
-      console.log("[Metas] updating existing:", existing.id, updates);
+    if (existing) {
+      // Optimistic update immediately
+      setMetas((prev) => prev.map((m) => m.id === existing.id ? { ...m, ...updates } : m));
       const { error } = await supabase.from("metas").update(updates).eq("id", existing.id);
-      if (error) { console.error("[Metas] update error:", error); saveError = error.message; }
+      if (error) {
+        console.error("[Metas] update error:", error);
+        Alert.alert("Erro ao salvar", error.message);
+        return;
+      }
     } else {
-      console.log("[Metas] inserting new meta:", area, titulo, updates);
       const { data, error } = await supabase
         .from("metas")
-        .insert({ area, titulo, tipo_resposta: "number", ...updates })
-        .select()
-        .single();
-      if (error) { console.error("[Metas] insert error:", error); saveError = error.message; }
-      else if (data) {
-        setMetas((prev) => {
-          const tmp = prev.find((m) => m.id.startsWith("tmp_") && m.area === area);
-          if (tmp) return prev.map((m) => (m.id === tmp.id ? (data as Meta) : m));
-          return [...prev, data as Meta];
-        });
+        .insert({ area, titulo, tipo_resposta: "number", frequencia: "", ...updates })
+        .select().single();
+      if (error) {
+        console.error("[Metas] insert error:", error);
+        Alert.alert("Erro ao salvar", error.message);
+        return;
       }
+      if (data) setMetas((prev) => [...prev, data as Meta]);
     }
 
-    if (saveError) {
-      Alert.alert("Erro ao salvar", saveError);
-      return;
-    }
-
-    // Force full refresh from Supabase
-    const { data: fresh, error: fetchErr } = await supabase.from("metas").select("*");
-    if (fetchErr) {
-      console.error("[Metas] refresh error:", fetchErr);
-    } else if (fresh) {
-      setMetas(fresh as Meta[]);
-    }
-
-    // Show toast
     setToast("Valor atualizado!");
     setTimeout(() => setToast(null), 2000);
   };
@@ -515,10 +493,17 @@ export default function MetasScreen() {
     setLevelOpen(false);
   };
 
-  const handleProjetoBlur = () => {
-    if (!projetoMeta || projetoMeta.id.startsWith("tmp_")) return;
-    supabase.from("metas").update({ unidade: projetoName }).eq("id", projetoMeta.id).then(() => {});
-    setMetas((prev) => prev.map((m) => (m.id === projetoMeta.id ? { ...m, unidade: projetoName } : m)));
+  const handleProjetoSave = async () => {
+    if (!projetoName.trim()) return;
+    const meta = metasRef.current.find(
+      (m) => m.area?.toLowerCase().replace(/[ã]/g, "a") === "projetos" && !m.titulo?.toLowerCase().includes("frezze")
+    );
+    if (meta && !meta.id.startsWith("tmp_")) {
+      const { error } = await supabase.from("metas").update({ unidade: projetoName }).eq("id", meta.id);
+      if (error) { Alert.alert("Erro ao salvar", error.message); return; }
+      setMetas((prev) => prev.map((m) => m.id === meta.id ? { ...m, unidade: projetoName } : m));
+    }
+    setProjetoSaved(true);
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -685,17 +670,39 @@ export default function MetasScreen() {
             onCheckPress={projetoConq ? () => toggleBinary(projetoMeta, projetoConq, "projetos", "Desenvolvendo algum projeto à parte") : undefined}
           >
             {projetoConq ? (
-              <TextInput
-                style={[
-                  sc.projetoInput,
-                  { backgroundColor: colors.surfaceSecondary, color: colors.text, borderColor: colors.border },
-                ]}
-                placeholder="Nome do projeto..."
-                placeholderTextColor={colors.textMuted}
-                value={projetoName}
-                onChangeText={setProjetoName}
-                onBlur={handleProjetoBlur}
-              />
+              projetoSaved && projetoName.trim() ? (
+                <TouchableOpacity
+                  onPress={() => setProjetoSaved(false)}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[sc.det, { color: colors.text, flex: 1 }]}>{projetoName}</Text>
+                  <Feather name="edit-2" size={13} color={colors.textMuted} />
+                </TouchableOpacity>
+              ) : (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <TextInput
+                    style={[
+                      sc.projetoInput,
+                      { flex: 1, backgroundColor: colors.surfaceSecondary, color: colors.text, borderColor: colors.border },
+                    ]}
+                    placeholder="Nome do projeto..."
+                    placeholderTextColor={colors.textMuted}
+                    value={projetoName}
+                    onChangeText={setProjetoName}
+                    returnKeyType="done"
+                    onSubmitEditing={handleProjetoSave}
+                    autoFocus={!projetoName}
+                  />
+                  <TouchableOpacity
+                    onPress={handleProjetoSave}
+                    style={{ backgroundColor: colors.tint, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={{ color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" }}>Salvar</Text>
+                  </TouchableOpacity>
+                </View>
+              )
             ) : (
               <Text style={[sc.det, { color: colors.textMuted }]}>Toque para marcar como ativo</Text>
             )}

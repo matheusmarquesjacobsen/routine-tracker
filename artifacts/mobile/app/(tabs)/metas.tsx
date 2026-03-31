@@ -1,9 +1,7 @@
 import { Feather } from "@expo/vector-icons";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -24,32 +22,15 @@ const INGLES_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 type GoalStatus = "conquistado" | "em_andamento" | "pendente";
 
 // ── Progress bar ──────────────────────────────────────────────────────────────
-function ProgressBar({
-  pct,
-  color,
-  colors,
-}: {
-  pct: number;
-  color: string;
-  colors: typeof Colors.light;
-}) {
+function ProgressBar({ pct, color, colors }: { pct: number; color: string; colors: typeof Colors.light }) {
   const clamped = Math.min(Math.max(pct, 0), 1);
   return (
-    <View style={[pbStyles.track, { backgroundColor: colors.surfaceSecondary }]}>
-      <View
-        style={[
-          pbStyles.fill,
-          {
-            width: `${Math.round(clamped * 100)}%` as `${number}%`,
-            backgroundColor: color,
-          },
-        ]}
-      />
+    <View style={[pb.track, { backgroundColor: colors.surfaceSecondary }]}>
+      <View style={[pb.fill, { width: `${Math.round(clamped * 100)}%` as `${number}%`, backgroundColor: color }]} />
     </View>
   );
 }
-
-const pbStyles = StyleSheet.create({
+const pb = StyleSheet.create({
   track: { height: 6, borderRadius: 3, overflow: "hidden" },
   fill: { height: "100%", borderRadius: 3 },
 });
@@ -63,15 +44,34 @@ function StatusBadge({ status, colors }: { status: GoalStatus; colors: typeof Co
       ? { label: "→ Em andamento", bg: colors.accent + "22", text: colors.accent }
       : { label: "○ Pendente", bg: colors.surfaceSecondary, text: colors.textMuted };
   return (
-    <View style={[badgeStyles.badge, { backgroundColor: cfg.bg }]}>
-      <Text style={[badgeStyles.text, { color: cfg.text }]}>{cfg.label}</Text>
+    <View style={[sb.badge, { backgroundColor: cfg.bg }]}>
+      <Text style={[sb.text, { color: cfg.text }]}>{cfg.label}</Text>
     </View>
   );
 }
-
-const badgeStyles = StyleSheet.create({
-  badge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 20, flexShrink: 0 },
+const sb = StyleSheet.create({
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20, alignSelf: "flex-start" },
   text: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+});
+
+// ── Check circle ──────────────────────────────────────────────────────────────
+function CheckCircle({ checked, colors }: { checked: boolean; colors: typeof Colors.light }) {
+  return (
+    <View
+      style={[
+        cc.circle,
+        {
+          borderColor: checked ? colors.success : colors.border,
+          backgroundColor: checked ? colors.success : "transparent",
+        },
+      ]}
+    >
+      {checked && <Feather name="check" size={14} color="#fff" />}
+    </View>
+  );
+}
+const cc = StyleSheet.create({
+  circle: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: "center", justifyContent: "center" },
 });
 
 // ── Goal card ─────────────────────────────────────────────────────────────────
@@ -81,6 +81,7 @@ function GoalCard({
   colors,
   onPress,
   onEdit,
+  checked,
   children,
 }: {
   status: GoalStatus;
@@ -88,25 +89,26 @@ function GoalCard({
   colors: typeof Colors.light;
   onPress?: () => void;
   onEdit?: () => void;
+  checked?: boolean;
   children?: React.ReactNode;
 }) {
-  const borderColor = status === "conquistado" ? colors.success + "50" : colors.border;
+  const borderColor = status === "conquistado" ? colors.success + "60" : colors.border;
+
   const inner = (
     <>
-      <View style={cardStyles.topRow}>
-        <Text style={[cardStyles.titulo, { color: colors.text }]}>{titulo}</Text>
-        <View style={cardStyles.rightSide}>
-          <StatusBadge status={status} colors={colors} />
-          {onEdit && (
-            <TouchableOpacity
-              onPress={onEdit}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Feather name="edit-2" size={14} color={colors.textMuted} />
+      <View style={gc.topRow}>
+        <Text style={[gc.titulo, { color: colors.text }]}>{titulo}</Text>
+        <View style={gc.rightCol}>
+          {onEdit ? (
+            <TouchableOpacity onPress={onEdit} style={gc.editBtn} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <Feather name="edit-2" size={16} color={colors.textMuted} />
             </TouchableOpacity>
-          )}
+          ) : checked !== undefined ? (
+            <CheckCircle checked={checked} colors={colors} />
+          ) : null}
         </View>
       </View>
+      <StatusBadge status={status} colors={colors} />
       {children}
     </>
   );
@@ -115,222 +117,141 @@ function GoalCard({
     return (
       <TouchableOpacity
         onPress={onPress}
-        activeOpacity={0.7}
-        style={[cardStyles.card, { backgroundColor: colors.surface, borderColor }]}
+        activeOpacity={0.75}
+        style={[gc.card, { backgroundColor: colors.surface, borderColor }]}
       >
         {inner}
       </TouchableOpacity>
     );
   }
   return (
-    <View style={[cardStyles.card, { backgroundColor: colors.surface, borderColor }]}>
+    <View style={[gc.card, { backgroundColor: colors.surface, borderColor }]}>
       {inner}
     </View>
   );
 }
-
-const cardStyles = StyleSheet.create({
+const gc = StyleSheet.create({
   card: {
     borderRadius: 14,
     borderWidth: 1,
     padding: 14,
-    gap: 10,
+    gap: 8,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 4,
     elevation: 1,
   },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: 10,
-  },
-  titulo: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    lineHeight: 20,
-  },
-  rightSide: {
-    alignItems: "flex-end",
-    gap: 6,
-    flexShrink: 0,
-  },
+  topRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  titulo: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold", lineHeight: 20 },
+  rightCol: { flexShrink: 0 },
+  editBtn: { padding: 4 },
 });
 
-// ── Edit modal ────────────────────────────────────────────────────────────────
-function EditModal({
-  visible,
-  title,
-  placeholder,
-  keyboardType = "numeric",
-  onSave,
-  onClose,
-  colors,
-}: {
-  visible: boolean;
-  title: string;
-  placeholder: string;
-  keyboardType?: "default" | "numeric" | "decimal-pad";
-  onSave: (v: string) => void;
-  onClose: () => void;
-  colors: typeof Colors.light;
-}) {
-  const [value, setValue] = useState("");
-
+// ── Absolutely-positioned overlay (replaces Modal for web reliability) ────────
+function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <TouchableOpacity style={modalStyles.overlay} activeOpacity={1} onPress={onClose}>
-          <TouchableOpacity
-            activeOpacity={1}
-            style={[modalStyles.sheet, { backgroundColor: colors.surface }]}
-          >
-            <Text style={[modalStyles.sheetTitle, { color: colors.text }]}>{title}</Text>
-            <TextInput
-              style={[
-                modalStyles.input,
-                {
-                  backgroundColor: colors.surfaceSecondary,
-                  color: colors.text,
-                  borderColor: colors.border,
-                },
-              ]}
-              placeholder={placeholder}
-              placeholderTextColor={colors.textMuted}
-              keyboardType={keyboardType}
-              value={value}
-              onChangeText={setValue}
-              autoFocus
-            />
-            <View style={modalStyles.btnRow}>
-              <TouchableOpacity
-                style={[modalStyles.btn, { backgroundColor: colors.surfaceSecondary }]}
-                onPress={onClose}
-              >
-                <Text style={[modalStyles.btnText, { color: colors.textMuted }]}>Cancelar</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[modalStyles.btn, { backgroundColor: colors.tint }]}
-                onPress={() => {
-                  onSave(value);
-                  setValue("");
-                }}
-              >
-                <Text style={[modalStyles.btnText, { color: "#fff" }]}>Salvar</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </KeyboardAvoidingView>
-    </Modal>
+    <View style={ov.backdrop} pointerEvents="box-none">
+      <TouchableOpacity style={ov.dismiss} activeOpacity={1} onPress={onClose} />
+      <View style={ov.sheet}>{children}</View>
+    </View>
   );
 }
+const ov = StyleSheet.create({
+  backdrop: { ...StyleSheet.absoluteFillObject, zIndex: 999, backgroundColor: "rgba(0,0,0,0.48)", justifyContent: "flex-end" },
+  dismiss: StyleSheet.absoluteFillObject,
+  sheet: { zIndex: 1000 },
+});
 
-// ── Level picker modal ────────────────────────────────────────────────────────
-function LevelPickerModal({
-  visible,
-  current,
-  onSelect,
-  onClose,
-  colors,
+// ── Edit sheet (number/text input) ────────────────────────────────────────────
+function EditSheet({
+  title, placeholder, keyboardType = "numeric", onSave, onClose, colors,
 }: {
-  visible: boolean;
-  current: string | null;
-  onSelect: (v: string) => void;
-  onClose: () => void;
-  colors: typeof Colors.light;
+  title: string; placeholder: string; keyboardType?: "default" | "numeric" | "decimal-pad";
+  onSave: (v: string) => void; onClose: () => void; colors: typeof Colors.light;
 }) {
+  const [val, setVal] = useState("");
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableOpacity style={modalStyles.overlay} activeOpacity={1} onPress={onClose}>
+    <View style={[es.sheet, { backgroundColor: colors.surface }]}>
+      <Text style={[es.title, { color: colors.text }]}>{title}</Text>
+      <TextInput
+        style={[es.input, { backgroundColor: colors.surfaceSecondary, color: colors.text, borderColor: colors.border }]}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textMuted}
+        keyboardType={keyboardType}
+        value={val}
+        onChangeText={setVal}
+        autoFocus
+      />
+      <View style={es.row}>
+        <TouchableOpacity style={[es.btn, { backgroundColor: colors.surfaceSecondary }]} onPress={onClose}>
+          <Text style={[es.btnTxt, { color: colors.textMuted }]}>Cancelar</Text>
+        </TouchableOpacity>
         <TouchableOpacity
-          activeOpacity={1}
-          style={[modalStyles.sheet, { backgroundColor: colors.surface }]}
+          style={[es.btn, { backgroundColor: colors.tint }]}
+          onPress={() => { onSave(val); setVal(""); }}
         >
-          <Text style={[modalStyles.sheetTitle, { color: colors.text }]}>
-            Nível de inglês atual
-          </Text>
-          <View style={{ gap: 8 }}>
-            {INGLES_LEVELS.map((lvl) => {
-              const active = current === lvl;
-              return (
-                <TouchableOpacity
-                  key={lvl}
-                  onPress={() => onSelect(lvl)}
-                  style={[
-                    levelStyles.row,
-                    {
-                      backgroundColor: active ? colors.tint + "22" : colors.surfaceSecondary,
-                      borderColor: active ? colors.tint : colors.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[levelStyles.lvlText, { color: active ? colors.tint : colors.text }]}
-                  >
-                    {lvl}
-                  </Text>
-                  {active && <Feather name="check" size={16} color={colors.tint} />}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <Text style={[es.btnTxt, { color: "#fff" }]}>Salvar</Text>
         </TouchableOpacity>
-      </TouchableOpacity>
-    </Modal>
+      </View>
+    </View>
   );
 }
-
-const levelStyles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  lvlText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+const es = StyleSheet.create({
+  sheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40, gap: 16 },
+  title: { fontSize: 17, fontFamily: "Inter_700Bold" },
+  input: { borderRadius: 10, borderWidth: 1, padding: 14, fontSize: 16, fontFamily: "Inter_400Regular" },
+  row: { flexDirection: "row", gap: 12 },
+  btn: { flex: 1, borderRadius: 10, padding: 14, alignItems: "center" },
+  btnTxt: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
 });
 
-const modalStyles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 24,
-    gap: 16,
-    paddingBottom: 36,
-  },
-  sheetTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
-  input: {
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 14,
-    fontSize: 16,
-    fontFamily: "Inter_400Regular",
-  },
-  btnRow: { flexDirection: "row", gap: 12 },
-  btn: {
-    flex: 1,
-    borderRadius: 10,
-    padding: 14,
-    alignItems: "center",
-  },
-  btnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+// ── Level picker sheet ────────────────────────────────────────────────────────
+function LevelSheet({
+  current, onSelect, onClose, colors,
+}: {
+  current: string | null; onSelect: (v: string) => void; onClose: () => void; colors: typeof Colors.light;
+}) {
+  return (
+    <View style={[es.sheet, { backgroundColor: colors.surface }]}>
+      <Text style={[es.title, { color: colors.text }]}>Nível de inglês atual</Text>
+      <View style={{ gap: 8 }}>
+        {INGLES_LEVELS.map((lvl) => {
+          const active = current === lvl;
+          return (
+            <TouchableOpacity
+              key={lvl}
+              onPress={() => onSelect(lvl)}
+              style={[
+                lv.row,
+                { backgroundColor: active ? colors.tint + "22" : colors.surfaceSecondary, borderColor: active ? colors.tint : colors.border },
+              ]}
+            >
+              <Text style={[lv.txt, { color: active ? colors.tint : colors.text }]}>{lvl}</Text>
+              {active && <Feather name="check" size={16} color={colors.tint} />}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+const lv = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 14, borderRadius: 10, borderWidth: 1 },
+  txt: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
 });
 
 // ── Screen ────────────────────────────────────────────────────────────────────
+type EditKey = "financeiro" | "bf" | "livros" | "linkedin_seg" | "linkedin_imp";
+
+const EDIT_CFG: Record<EditKey, { title: string; placeholder: string; kbd: "numeric" | "decimal-pad" | "default" }> = {
+  financeiro: { title: "Valor atual investido (R$)", placeholder: "Ex: 15000", kbd: "numeric" },
+  bf: { title: "BF% atual", placeholder: "Ex: 14.5", kbd: "decimal-pad" },
+  livros: { title: "Total de livros lidos em 2026 até agora", placeholder: "Ex: 3", kbd: "numeric" },
+  linkedin_seg: { title: "Seguidores atuais no LinkedIn", placeholder: "Ex: 1840", kbd: "numeric" },
+  linkedin_imp: { title: "Impressões no LinkedIn este mês", placeholder: "Ex: 12500", kbd: "numeric" },
+};
+
 export default function MetasScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === "dark" ? "dark" : "light"];
@@ -339,18 +260,15 @@ export default function MetasScreen() {
 
   const [checkins, setCheckins] = useState<Checkin[]>([]);
   const [metas, setMetas] = useState<Meta[]>([]);
+  const metasRef = useRef<Meta[]>([]);
   const [loading, setLoading] = useState(true);
   const [projetoName, setProjetoName] = useState("");
+  const [editKey, setEditKey] = useState<EditKey | null>(null);
+  const [levelOpen, setLevelOpen] = useState(false);
 
-  const [editModal, setEditModal] = useState<{
-    key: string;
-    title: string;
-    placeholder: string;
-    keyboard: "numeric" | "decimal-pad" | "default";
-  } | null>(null);
-  const [levelModalOpen, setLevelModalOpen] = useState(false);
+  // Keep ref in sync so handlers see latest metas without stale closures
+  useEffect(() => { metasRef.current = metas; }, [metas]);
 
-  // ── Load data ───────────────────────────────────────────────────────────
   const load = useCallback(async () => {
     setLoading(true);
     const [ckRes, metaRes] = await Promise.all([
@@ -360,674 +278,395 @@ export default function MetasScreen() {
     const metaData = (metaRes.data ?? []) as Meta[];
     setCheckins((ckRes.data ?? []) as Checkin[]);
     setMetas(metaData);
-    const projetoRow = metaData.find(
-      (m) =>
-        m.area?.toLowerCase().includes("projeto") &&
-        m.titulo?.toLowerCase().includes("paralelo")
+    const proj = metaData.find(
+      (m) => m.area?.toLowerCase().includes("projeto") && m.titulo?.toLowerCase().includes("paralelo")
     );
-    if (projetoRow?.unidade) setProjetoName(projetoRow.unidade);
+    if (proj?.unidade) setProjetoName(proj.unidade);
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
-  // ── Derived values ──────────────────────────────────────────────────────
-  const yearCheckins = checkins.filter((c) => c.data >= YEAR_START);
+  // ── Derived ───────────────────────────────────────────────────────────────
+  const yearCk = checkins.filter((c) => c.data >= YEAR_START);
 
-  // Energy (avg since Jan 1 2026)
-  const energyVals = yearCheckins
-    .filter((c) => c.energia_trabalho != null)
-    .map((c) => c.energia_trabalho as number);
-  const energyAvg =
-    energyVals.length > 0
-      ? Math.round((energyVals.reduce((a, b) => a + b, 0) / energyVals.length) * 10) / 10
-      : null;
-  const energyStatus: GoalStatus =
-    energyAvg == null ? "pendente" : energyAvg >= 7 ? "conquistado" : "em_andamento";
-  const energyColor =
-    energyAvg == null
-      ? colors.textMuted
-      : energyAvg >= 7
-      ? colors.success
-      : energyAvg >= 5
-      ? colors.accent
-      : colors.tint;
+  const energyVals = yearCk.filter((c) => c.energia_trabalho != null).map((c) => c.energia_trabalho as number);
+  const energyAvg = energyVals.length > 0
+    ? Math.round((energyVals.reduce((a, b) => a + b, 0) / energyVals.length) * 10) / 10
+    : null;
+  const energyStatus: GoalStatus = energyAvg == null ? "pendente" : energyAvg >= 7 ? "conquistado" : "em_andamento";
+  const energyColor = energyAvg == null ? colors.textMuted : energyAvg >= 7 ? colors.success : energyAvg >= 5 ? colors.accent : colors.tint;
 
-  // Sono (% of year check-ins with 7h+)
-  const sonoCount = yearCheckins.filter((c) => c.dormiu_7h === true).length;
-  const sonoPct =
-    yearCheckins.length > 0 ? Math.round((sonoCount / yearCheckins.length) * 100) : 0;
-  const sonoStatus: GoalStatus =
-    yearCheckins.length === 0
-      ? "pendente"
-      : sonoPct >= 80
-      ? "conquistado"
-      : sonoPct >= 50
-      ? "em_andamento"
-      : "pendente";
+  const sonoCt = yearCk.filter((c) => c.dormiu_7h === true).length;
+  const sonoPct = yearCk.length > 0 ? Math.round((sonoCt / yearCk.length) * 100) : 0;
+  const sonoStatus: GoalStatus = yearCk.length === 0 ? "pendente" : sonoPct >= 80 ? "conquistado" : sonoPct >= 50 ? "em_andamento" : "pendente";
 
-  // Financial
   const finMeta = metas.find((m) => m.area?.toLowerCase().includes("financeiro"));
   const finAtual = finMeta?.valor_atual ?? 0;
   const finAlvo = 60000;
-  const finPct = finAtual / finAlvo;
-  const finStatus: GoalStatus =
-    finPct >= 1 ? "conquistado" : finPct >= 0.05 ? "em_andamento" : "pendente";
+  const finStatus: GoalStatus = finAtual >= finAlvo ? "conquistado" : finAtual > 0 ? "em_andamento" : "pendente";
 
-  // BF%
-  const bfMeta = metas.find(
-    (m) =>
-      m.area?.toLowerCase().includes("fitness") && m.titulo?.toLowerCase().includes("bf")
-  );
-  const bfFromCheckin = checkins.find((c) => c.bf_atual != null)?.bf_atual ?? null;
-  const bfAtual: number | null = bfMeta?.valor_atual ?? bfFromCheckin;
-  const bfStatus: GoalStatus =
-    bfAtual == null
-      ? "pendente"
-      : bfAtual <= 11
-      ? "conquistado"
-      : bfAtual <= 15
-      ? "em_andamento"
-      : "pendente";
+  const bfMeta = metas.find((m) => m.area?.toLowerCase().includes("fitness") && m.titulo?.toLowerCase().includes("bf"));
+  const bfAtual: number | null = bfMeta?.valor_atual ?? checkins.find((c) => c.bf_atual != null)?.bf_atual ?? null;
+  const bfStatus: GoalStatus = bfAtual == null ? "pendente" : bfAtual <= 11 ? "conquistado" : bfAtual <= 15 ? "em_andamento" : "pendente";
 
-  // Inglês
-  const inglesMetaRow = metas.find(
-    (m) =>
-      m.area?.toLowerCase().includes("conhecimento") &&
-      m.titulo?.toLowerCase().includes("nivel")
-  );
-  const inglesLevel: string | null = inglesMetaRow?.unidade ?? null;
-  const inglesConquistado = inglesLevel === "C1" || inglesLevel === "C2";
-  const inglesStatus: GoalStatus = inglesConquistado
-    ? "conquistado"
-    : inglesLevel
-    ? "em_andamento"
-    : "pendente";
+  const inglesRow = metas.find((m) => m.area?.toLowerCase().includes("conhecimento") && m.titulo?.toLowerCase().includes("nivel"));
+  const inglesLevel: string | null = inglesRow?.unidade ?? null;
+  const inglesConq = inglesLevel === "C1" || inglesLevel === "C2";
+  const inglesStatus: GoalStatus = inglesConq ? "conquistado" : inglesLevel ? "em_andamento" : "pendente";
 
-  // Livros
-  const livrosMeta = metas.find(
-    (m) =>
-      m.area?.toLowerCase().includes("conhecimento") &&
-      m.titulo?.toLowerCase().includes("livro")
-  );
-  const livrosFromCheckin = checkins.find((c) => c.livros_mes != null)?.livros_mes ?? 0;
-  const livrosAtual = livrosMeta?.valor_atual ?? livrosFromCheckin;
-  const livrosStatus: GoalStatus =
-    livrosAtual >= 12 ? "conquistado" : livrosAtual >= 3 ? "em_andamento" : "pendente";
+  const livrosMeta = metas.find((m) => m.area?.toLowerCase().includes("conhecimento") && m.titulo?.toLowerCase().includes("livro"));
+  // livros_mes in checkins = books THIS month (delta). Edit modal sets total directly.
+  const livrosSumCk = yearCk.filter((c) => c.livros_mes != null).reduce((s, c) => s + (c.livros_mes ?? 0), 0);
+  const livrosAtual = livrosMeta?.valor_atual ?? livrosSumCk;
+  const livrosStatus: GoalStatus = livrosAtual >= 12 ? "conquistado" : livrosAtual >= 3 ? "em_andamento" : "pendente";
 
-  // LinkedIn seguidores
-  const segMeta = metas.find(
-    (m) =>
-      m.area?.toLowerCase().includes("marca") &&
-      m.titulo?.toLowerCase().includes("seguidor")
-  );
-  const segCheckins = checkins
-    .filter((c) => c.linkedin_seguidores != null)
-    .sort((a, b) => b.data.localeCompare(a.data));
-  const segAtual: number | null = segMeta?.valor_atual ?? segCheckins[0]?.linkedin_seguidores ?? null;
-  const segPrev: number | null = segCheckins[1]?.linkedin_seguidores ?? null;
+  const segMeta = metas.find((m) => m.area?.toLowerCase().includes("marca") && m.titulo?.toLowerCase().includes("seguidor"));
+  const segCk = checkins.filter((c) => c.linkedin_seguidores != null).sort((a, b) => b.data.localeCompare(a.data));
+  const segAtual: number | null = segMeta?.valor_atual ?? segCk[0]?.linkedin_seguidores ?? null;
+  const segPrev: number | null = segCk[1]?.linkedin_seguidores ?? null;
   const segDelta = segAtual != null && segPrev != null ? segAtual - segPrev : null;
   const segStatus: GoalStatus = segAtual != null ? "em_andamento" : "pendente";
 
-  // LinkedIn impressões
-  const impMeta = metas.find(
-    (m) =>
-      m.area?.toLowerCase().includes("marca") &&
-      m.titulo?.toLowerCase().includes("impressao")
-  );
-  const impCheckins = checkins
-    .filter((c) => c.linkedin_impressoes != null)
-    .sort((a, b) => b.data.localeCompare(a.data));
-  const impAtual: number | null = impMeta?.valor_atual ?? impCheckins[0]?.linkedin_impressoes ?? null;
-  const impPrev: number | null = impCheckins[1]?.linkedin_impressoes ?? null;
+  const impMeta = metas.find((m) => m.area?.toLowerCase().includes("marca") && m.titulo?.toLowerCase().includes("impressao"));
+  const impCk = checkins.filter((c) => c.linkedin_impressoes != null).sort((a, b) => b.data.localeCompare(a.data));
+  const impAtual: number | null = impMeta?.valor_atual ?? impCk[0]?.linkedin_impressoes ?? null;
+  const impPrev: number | null = impCk[1]?.linkedin_impressoes ?? null;
   const impDelta = impAtual != null && impPrev != null ? impAtual - impPrev : null;
   const impStatus: GoalStatus = impAtual != null ? "em_andamento" : "pendente";
 
-  // Binary goals
-  const findBinaryMeta = (area: string, keyword: string) =>
-    metas.find(
-      (m) =>
-        m.area?.toLowerCase().replace(/[úü]/g, "u").replace(/[ã]/g, "a") === area &&
-        m.titulo?.toLowerCase().includes(keyword)
-    );
+  const findMeta = (area: string, kw: string) =>
+    metas.find((m) => m.area?.toLowerCase().replace(/[úü]/g, "u").replace(/[ã]/g, "a") === area && m.titulo?.toLowerCase().includes(kw));
+  const meiaMeta = findMeta("fitness", "meia maratona");
+  const meiaConq = (meiaMeta?.valor_atual ?? 0) >= 1;
+  const frezzeMeta = findMeta("projetos", "frezze");
+  const frezzeConq = (frezzeMeta?.valor_atual ?? 0) >= 1;
+  const projetoMeta = metas.find((m) => m.area?.toLowerCase().includes("projeto") && m.titulo?.toLowerCase().includes("paralelo"));
+  const projetoConq = (projetoMeta?.valor_atual ?? 0) >= 1;
 
-  const meiaMeta = findBinaryMeta("fitness", "meia maratona");
-  const meiaConquistado = (meiaMeta?.valor_atual ?? 0) >= 1;
-  const meiaStatus: GoalStatus = meiaConquistado ? "conquistado" : "pendente";
-
-  const frezzeMeta = findBinaryMeta("projetos", "frezze");
-  const frezzeConquistado = (frezzeMeta?.valor_atual ?? 0) >= 1;
-  const frezzeStatus: GoalStatus = frezzeConquistado ? "conquistado" : "pendente";
-
-  const projetoMeta = metas.find(
-    (m) =>
-      m.area?.toLowerCase().includes("projeto") &&
-      m.titulo?.toLowerCase().includes("paralelo")
-  );
-  const projetoConquistado = (projetoMeta?.valor_atual ?? 0) >= 1;
-  const projetoStatus: GoalStatus = projetoConquistado ? "conquistado" : "pendente";
-
-  // ── Handlers ────────────────────────────────────────────────────────────
-  const upsertMeta = useCallback(
-    async (area: string, titulo: string, updates: Partial<Meta>) => {
-      const existing = metas.find(
-        (m) =>
-          m.area?.toLowerCase() === area.toLowerCase() &&
-          m.titulo?.toLowerCase().includes(titulo.toLowerCase())
+  // ── Optimistic upsert ─────────────────────────────────────────────────────
+  const applyMetaUpdate = (area: string, titulo: string, updates: Partial<Meta>) => {
+    setMetas((prev) => {
+      const existing = prev.find(
+        (m) => m.area?.toLowerCase() === area.toLowerCase() && m.titulo?.toLowerCase().includes(titulo.toLowerCase())
       );
-      if (existing) {
-        await supabase.from("metas").update(updates).eq("id", existing.id);
-        setMetas((prev) =>
-          prev.map((m) => (m.id === existing.id ? { ...m, ...updates } : m))
-        );
-      } else {
-        const { data } = await supabase
-          .from("metas")
-          .insert({ area, titulo, tipo_resposta: "number", ...updates })
-          .select()
-          .single();
-        if (data) setMetas((prev) => [...prev, data as Meta]);
-      }
-    },
-    [metas]
-  );
+      if (existing) return prev.map((m) => (m.id === existing.id ? { ...m, ...updates } : m));
+      const temp: Meta = {
+        id: `tmp_${Date.now()}`, area, titulo, tipo_resposta: "number",
+        frequencia: "", valor_alvo: null, valor_atual: null, unidade: null, ...updates,
+      };
+      return [...prev, temp];
+    });
+  };
 
-  const toggleBinary = useCallback(
-    async (
-      meta: Meta | undefined,
-      conquistado: boolean,
-      area: string,
-      titulo: string,
-      extra?: Partial<Meta>
-    ) => {
-      const newVal = conquistado ? 0 : 1;
-      if (meta) {
-        await supabase
-          .from("metas")
-          .update({ valor_atual: newVal, ...extra })
-          .eq("id", meta.id);
-        setMetas((prev) =>
-          prev.map((m) =>
-            m.id === meta.id ? { ...m, valor_atual: newVal, ...extra } : m
-          )
-        );
-      } else {
-        const { data } = await supabase
-          .from("metas")
-          .insert({
-            area,
-            titulo,
-            tipo_resposta: "boolean",
-            valor_alvo: 1,
-            valor_atual: newVal,
-            ...extra,
-          })
-          .select()
-          .single();
-        if (data) setMetas((prev) => [...prev, data as Meta]);
-      }
-    },
-    [metas]
-  );
-
-  const handleEditSave = useCallback(
-    async (raw: string) => {
-      if (!editModal) return;
-      const num = parseFloat(raw.replace(",", "."));
-      if (isNaN(num)) {
-        setEditModal(null);
-        return;
-      }
-      switch (editModal.key) {
-        case "financeiro":
-          await upsertMeta("financeiro", "Reserva de R$ 60k", {
-            valor_atual: num,
-            valor_alvo: 60000,
-          });
-          break;
-        case "bf":
-          await upsertMeta("fitness", "BF% atual", { valor_atual: num, valor_alvo: 11 });
-          break;
-        case "livros":
-          await upsertMeta("conhecimento", "Livros 2026", {
-            valor_atual: num,
-            valor_alvo: 12,
-          });
-          break;
-        case "linkedin_seg":
-          await upsertMeta("marca_pessoal", "Seguidores LinkedIn", { valor_atual: num });
-          break;
-        case "linkedin_imp":
-          await upsertMeta("marca_pessoal", "Impressoes LinkedIn", { valor_atual: num });
-          break;
-      }
-      setEditModal(null);
-    },
-    [editModal, upsertMeta]
-  );
-
-  const handleInglesLevel = useCallback(
-    async (level: string) => {
-      await upsertMeta("conhecimento", "nivel ingles", {
-        unidade: level,
-        valor_atual: (INGLES_LEVELS as readonly string[]).indexOf(level),
-        valor_alvo: 4,
-      });
-      setLevelModalOpen(false);
-    },
-    [upsertMeta]
-  );
-
-  const handleProjetoNameBlur = useCallback(async () => {
-    if (!projetoMeta) return;
-    await supabase
-      .from("metas")
-      .update({ unidade: projetoName })
-      .eq("id", projetoMeta.id);
-    setMetas((prev) =>
-      prev.map((m) =>
-        m.id === projetoMeta.id ? { ...m, unidade: projetoName } : m
-      )
+  const syncMetaRemote = (area: string, titulo: string, updates: Partial<Meta>) => {
+    const existing = metasRef.current.find(
+      (m) => m.area?.toLowerCase() === area.toLowerCase() && m.titulo?.toLowerCase().includes(titulo.toLowerCase())
     );
-  }, [projetoMeta, projetoName]);
+    if (existing && !existing.id.startsWith("tmp_")) {
+      supabase.from("metas").update(updates).eq("id", existing.id).then(() => {});
+    } else {
+      supabase.from("metas")
+        .insert({ area, titulo, tipo_resposta: "number", ...updates })
+        .select().single()
+        .then(({ data }) => {
+          if (data) {
+            setMetas((prev) => {
+              const tmp = prev.find((m) => m.id.startsWith("tmp_") && m.area === area);
+              if (tmp) return prev.map((m) => (m.id === tmp.id ? (data as Meta) : m));
+              return [...prev, data as Meta];
+            });
+          }
+        });
+    }
+  };
 
-  // ── Render ───────────────────────────────────────────────────────────────
+  // ── Binary toggle ─────────────────────────────────────────────────────────
+  const toggleBinary = (meta: Meta | undefined, conq: boolean, area: string, titulo: string) => {
+    const newVal = conq ? 0 : 1;
+    if (meta && !meta.id.startsWith("tmp_")) {
+      // Optimistic update
+      setMetas((prev) => prev.map((m) => (m.id === meta.id ? { ...m, valor_atual: newVal } : m)));
+      supabase.from("metas").update({ valor_atual: newVal }).eq("id", meta.id).then(() => {});
+    } else {
+      const temp: Meta = {
+        id: `tmp_${Date.now()}`, area, titulo, tipo_resposta: "boolean",
+        frequencia: "", valor_alvo: 1, valor_atual: newVal, unidade: null,
+      };
+      setMetas((prev) => [...prev, temp]);
+      supabase.from("metas")
+        .insert({ area, titulo, tipo_resposta: "boolean", valor_alvo: 1, valor_atual: newVal })
+        .select().single()
+        .then(({ data }) => {
+          if (data) setMetas((prev) => prev.map((m) => (m.id === temp.id ? (data as Meta) : m)));
+        });
+    }
+  };
+
+  // ── Edit save ─────────────────────────────────────────────────────────────
+  const handleEditSave = (raw: string) => {
+    if (!editKey) return;
+    const num = parseFloat(raw.replace(",", "."));
+    if (isNaN(num)) { setEditKey(null); return; }
+    switch (editKey) {
+      case "financeiro":
+        applyMetaUpdate("financeiro", "Reserva de R$ 60k", { valor_atual: num, valor_alvo: 60000 });
+        syncMetaRemote("financeiro", "Reserva de R$ 60k", { valor_atual: num, valor_alvo: 60000 });
+        break;
+      case "bf":
+        applyMetaUpdate("fitness", "BF% atual", { valor_atual: num, valor_alvo: 11 });
+        syncMetaRemote("fitness", "BF% atual", { valor_atual: num, valor_alvo: 11 });
+        break;
+      case "livros":
+        applyMetaUpdate("conhecimento", "Livros 2026", { valor_atual: num, valor_alvo: 12 });
+        syncMetaRemote("conhecimento", "Livros 2026", { valor_atual: num, valor_alvo: 12 });
+        break;
+      case "linkedin_seg":
+        applyMetaUpdate("marca_pessoal", "Seguidores LinkedIn", { valor_atual: num });
+        syncMetaRemote("marca_pessoal", "Seguidores LinkedIn", { valor_atual: num });
+        break;
+      case "linkedin_imp":
+        applyMetaUpdate("marca_pessoal", "Impressoes LinkedIn", { valor_atual: num });
+        syncMetaRemote("marca_pessoal", "Impressoes LinkedIn", { valor_atual: num });
+        break;
+    }
+    setEditKey(null);
+  };
+
+  const handleInglesLevel = (level: string) => {
+    const idx = (INGLES_LEVELS as readonly string[]).indexOf(level);
+    applyMetaUpdate("conhecimento", "nivel ingles", { unidade: level, valor_atual: idx, valor_alvo: 4 });
+    syncMetaRemote("conhecimento", "nivel ingles", { unidade: level, valor_atual: idx, valor_alvo: 4 });
+    setLevelOpen(false);
+  };
+
+  const handleProjetoBlur = () => {
+    if (!projetoMeta || projetoMeta.id.startsWith("tmp_")) return;
+    supabase.from("metas").update({ unidade: projetoName }).eq("id", projetoMeta.id).then(() => {});
+    setMetas((prev) => prev.map((m) => (m.id === projetoMeta.id ? { ...m, unidade: projetoName } : m)));
+  };
+
+  // ── Render ────────────────────────────────────────────────────────────────
+  const activeEdit = editKey ? EDIT_CFG[editKey] : null;
+
   return (
-    <View style={[S.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
+    <View style={[sc.container, { backgroundColor: colors.background }]}>
       <View
         style={[
-          S.header,
-          {
-            paddingTop: isWeb ? 64 : insets.top + 16,
-            backgroundColor: colors.background,
-            borderBottomColor: colors.border,
-          },
+          sc.header,
+          { paddingTop: isWeb ? 64 : insets.top + 16, backgroundColor: colors.background, borderBottomColor: colors.border },
         ]}
       >
-        <Text style={[S.headerTitle, { color: colors.text }]}>Metas</Text>
+        <Text style={[sc.title, { color: colors.text }]}>Metas</Text>
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.tint} style={{ marginTop: 40 }} />
       ) : (
-        <ScrollView contentContainerStyle={S.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={sc.scroll} showsVerticalScrollIndicator={false}>
 
-          {/* ── FINANCEIRO ── */}
-          <Text style={[S.sectionLabel, { color: colors.textMuted, marginTop: 0 }]}>
-            FINANCEIRO
-          </Text>
+          {/* FINANCEIRO */}
+          <Text style={[sc.sec, { color: colors.textMuted, marginTop: 0 }]}>FINANCEIRO</Text>
           <GoalCard
             status={finStatus}
             titulo="Reserva / Dinheiro investido"
             colors={colors}
-            onEdit={() =>
-              setEditModal({
-                key: "financeiro",
-                title: "Valor atual investido (R$)",
-                placeholder: "Ex: 15000",
-                keyboard: "numeric",
-              })
-            }
+            onEdit={() => setEditKey("financeiro")}
           >
-            <Text style={[S.detalhe, { color: colors.textMuted }]}>
+            <Text style={[sc.det, { color: colors.textMuted }]}>
               {finAtual.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
               {" de "}
               {finAlvo.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
             </Text>
-            <ProgressBar pct={finPct} color={colors.success} colors={colors} />
+            <ProgressBar pct={finAtual / finAlvo} color={colors.success} colors={colors} />
           </GoalCard>
 
-          {/* ── TRABALHO ── */}
-          <Text style={[S.sectionLabel, { color: colors.textMuted }]}>TRABALHO</Text>
-          <GoalCard
-            status={energyStatus}
-            titulo="Energia média no trabalho"
-            colors={colors}
-          >
+          {/* TRABALHO */}
+          <Text style={[sc.sec, { color: colors.textMuted }]}>TRABALHO</Text>
+          <GoalCard status={energyStatus} titulo="Energia média no trabalho" colors={colors}>
             {energyAvg != null ? (
               <>
-                <Text style={[S.bigValue, { color: energyColor }]}>
+                <Text style={[sc.bigVal, { color: energyColor }]}>
                   {energyAvg}
-                  <Text style={[S.bigValueSub, { color: colors.textMuted }]}>
-                    {" / 10 — média do ano"}
-                  </Text>
+                  <Text style={[sc.bigSub, { color: colors.textMuted }]}>{" / 10 — média do ano"}</Text>
                 </Text>
                 <ProgressBar pct={energyAvg / 10} color={energyColor} colors={colors} />
               </>
             ) : (
-              <Text style={[S.detalhe, { color: colors.textMuted }]}>
-                Sem dados ainda — registre energia nos check-ins
-              </Text>
+              <Text style={[sc.det, { color: colors.textMuted }]}>Sem dados — registre energia nos check-ins</Text>
             )}
           </GoalCard>
 
-          {/* ── FITNESS ── */}
-          <Text style={[S.sectionLabel, { color: colors.textMuted }]}>FITNESS</Text>
+          {/* FITNESS */}
+          <Text style={[sc.sec, { color: colors.textMuted }]}>FITNESS</Text>
 
-          {/* Meia maratona */}
           <GoalCard
-            status={meiaStatus}
+            status={meiaConq ? "conquistado" : "pendente"}
             titulo="Corri uma meia maratona"
             colors={colors}
-            onPress={() =>
-              toggleBinary(meiaMeta, meiaConquistado, "fitness", "Corri uma meia maratona")
-            }
+            checked={meiaConq}
+            onPress={() => toggleBinary(meiaMeta, meiaConq, "fitness", "Corri uma meia maratona")}
           >
-            <Text style={[S.detalhe, { color: colors.textMuted }]}>
-              {meiaConquistado ? "Meta realizada!" : "Ainda não realizado"}
+            <Text style={[sc.det, { color: colors.textMuted }]}>
+              {meiaConq ? "Meta realizada!" : "Toque para marcar"}
             </Text>
           </GoalCard>
 
-          {/* BF% */}
-          <GoalCard
-            status={bfStatus}
-            titulo="% de gordura corporal (BF)"
-            colors={colors}
-            onEdit={() =>
-              setEditModal({
-                key: "bf",
-                title: "BF% atual",
-                placeholder: "Ex: 14.5",
-                keyboard: "decimal-pad",
-              })
-            }
-          >
-            <Text style={[S.detalhe, { color: colors.textMuted }]}>
-              {bfAtual != null
-                ? `Atual: ${bfAtual}%  →  Meta: 11%`
-                : "Sem dados — use o lápis ou registre no check-in mensal"}
+          <GoalCard status={bfStatus} titulo="% de gordura corporal (BF)" colors={colors} onEdit={() => setEditKey("bf")}>
+            <Text style={[sc.det, { color: colors.textMuted }]}>
+              {bfAtual != null ? `Atual: ${bfAtual}%  →  Meta: 11%` : "Sem dados — use o lápis ou registre no check-in mensal"}
             </Text>
             {bfAtual != null && (
-              <ProgressBar
-                pct={Math.max(0, (25 - bfAtual) / 14)}
-                color={bfStatus === "conquistado" ? colors.success : colors.accent}
-                colors={colors}
-              />
+              <ProgressBar pct={Math.max(0, (25 - bfAtual) / 14)} color={bfStatus === "conquistado" ? colors.success : colors.accent} colors={colors} />
             )}
           </GoalCard>
 
-          {/* Sono */}
           <GoalCard status={sonoStatus} titulo="Sono em dia (7h/noite)" colors={colors}>
-            <Text style={[S.detalhe, { color: colors.textMuted }]}>
-              {yearCheckins.length > 0
-                ? `${sonoPct}% das noites do ano com 7h+`
-                : "Sem dados ainda — registre sono nos check-ins"}
+            <Text style={[sc.det, { color: colors.textMuted }]}>
+              {yearCk.length > 0 ? `${sonoPct}% das noites do ano com 7h+` : "Sem dados — registre sono nos check-ins"}
             </Text>
-            {yearCheckins.length > 0 && (
+            {yearCk.length > 0 && (
               <ProgressBar
                 pct={sonoPct / 100}
-                color={
-                  sonoStatus === "conquistado"
-                    ? colors.success
-                    : sonoStatus === "em_andamento"
-                    ? colors.accent
-                    : colors.textMuted
-                }
+                color={sonoStatus === "conquistado" ? colors.success : sonoStatus === "em_andamento" ? colors.accent : colors.textMuted}
                 colors={colors}
               />
             )}
           </GoalCard>
 
-          {/* ── CONHECIMENTO ── */}
-          <Text style={[S.sectionLabel, { color: colors.textMuted }]}>CONHECIMENTO</Text>
+          {/* CONHECIMENTO */}
+          <Text style={[sc.sec, { color: colors.textMuted }]}>CONHECIMENTO</Text>
 
-          {/* Inglês */}
-          <GoalCard
-            status={inglesStatus}
-            titulo="Inglês nível C1"
-            colors={colors}
-            onEdit={() => setLevelModalOpen(true)}
-          >
-            <Text style={[S.detalhe, { color: colors.textMuted }]}>
-              {inglesLevel
-                ? `Nível atual: ${inglesLevel}`
-                : "Toque no lápis para definir seu nível atual"}
+          <GoalCard status={inglesStatus} titulo="Inglês nível C1" colors={colors} onEdit={() => setLevelOpen(true)}>
+            <Text style={[sc.det, { color: colors.textMuted }]}>
+              {inglesLevel ? `Nível atual: ${inglesLevel}` : "Toque no lápis para definir seu nível atual"}
             </Text>
           </GoalCard>
 
-          {/* Livros */}
           <GoalCard
             status={livrosStatus}
             titulo="Li 12 livros em 2026"
             colors={colors}
-            onEdit={() =>
-              setEditModal({
-                key: "livros",
-                title: "Livros lidos até agora em 2026",
-                placeholder: "Ex: 3",
-                keyboard: "numeric",
-              })
-            }
+            onEdit={() => setEditKey("livros")}
           >
-            <Text style={[S.detalhe, { color: colors.textMuted }]}>
-              {livrosAtual} de 12 livros
-            </Text>
-            <ProgressBar
-              pct={livrosAtual / 12}
-              color={livrosStatus === "conquistado" ? colors.success : colors.tint}
-              colors={colors}
-            />
+            <Text style={[sc.det, { color: colors.textMuted }]}>{livrosAtual} de 12 livros</Text>
+            <ProgressBar pct={livrosAtual / 12} color={livrosStatus === "conquistado" ? colors.success : colors.tint} colors={colors} />
           </GoalCard>
 
-          {/* ── MARCA PESSOAL ── */}
-          <Text style={[S.sectionLabel, { color: colors.textMuted }]}>MARCA PESSOAL</Text>
+          {/* MARCA PESSOAL */}
+          <Text style={[sc.sec, { color: colors.textMuted }]}>MARCA PESSOAL</Text>
 
-          {/* LinkedIn seguidores */}
-          <GoalCard
-            status={segStatus}
-            titulo="Seguidores LinkedIn"
-            colors={colors}
-            onEdit={() =>
-              setEditModal({
-                key: "linkedin_seg",
-                title: "Seguidores atuais no LinkedIn",
-                placeholder: "Ex: 1840",
-                keyboard: "numeric",
-              })
-            }
-          >
+          <GoalCard status={segStatus} titulo="Seguidores LinkedIn" colors={colors} onEdit={() => setEditKey("linkedin_seg")}>
             {segAtual != null ? (
-              <View style={S.metricRow}>
-                <Text style={[S.bigValue, { color: colors.tint }]}>
-                  {segAtual.toLocaleString("pt-BR")}
-                </Text>
+              <View style={sc.metricRow}>
+                <Text style={[sc.bigVal, { color: colors.tint }]}>{segAtual.toLocaleString("pt-BR")}</Text>
+                <Text style={[sc.det, { color: colors.textMuted }]}>seguidores</Text>
                 {segDelta != null && (
-                  <Text
-                    style={[
-                      S.delta,
-                      { color: segDelta >= 0 ? colors.success : colors.danger },
-                    ]}
-                  >
-                    {segDelta >= 0 ? "+" : ""}
-                    {segDelta.toLocaleString("pt-BR")} vs mês anterior
+                  <Text style={[sc.delta, { color: segDelta >= 0 ? colors.success : colors.danger }]}>
+                    {`${segDelta >= 0 ? "+" : ""}${segDelta.toLocaleString("pt-BR")} vs mês anterior`}
                   </Text>
                 )}
               </View>
             ) : (
-              <Text style={[S.detalhe, { color: colors.textMuted }]}>
-                Registre no check-in mensal ou use o lápis
-              </Text>
+              <Text style={[sc.det, { color: colors.textMuted }]}>Registre no check-in mensal ou use o lápis</Text>
             )}
           </GoalCard>
 
-          {/* LinkedIn impressões */}
-          <GoalCard
-            status={impStatus}
-            titulo="Impressões mensais"
-            colors={colors}
-            onEdit={() =>
-              setEditModal({
-                key: "linkedin_imp",
-                title: "Impressões no LinkedIn este mês",
-                placeholder: "Ex: 12500",
-                keyboard: "numeric",
-              })
-            }
-          >
+          <GoalCard status={impStatus} titulo="Impressões mensais" colors={colors} onEdit={() => setEditKey("linkedin_imp")}>
             {impAtual != null ? (
-              <View style={S.metricRow}>
-                <Text style={[S.bigValue, { color: "#0A66C2" }]}>
-                  {impAtual.toLocaleString("pt-BR")}
-                </Text>
+              <View style={sc.metricRow}>
+                <Text style={[sc.bigVal, { color: "#0A66C2" }]}>{impAtual.toLocaleString("pt-BR")}</Text>
+                <Text style={[sc.det, { color: colors.textMuted }]}>impressões</Text>
                 {impDelta != null && (
-                  <Text
-                    style={[
-                      S.delta,
-                      { color: impDelta >= 0 ? colors.success : colors.danger },
-                    ]}
-                  >
-                    {impDelta >= 0 ? "+" : ""}
-                    {impDelta.toLocaleString("pt-BR")} vs mês anterior
+                  <Text style={[sc.delta, { color: impDelta >= 0 ? colors.success : colors.danger }]}>
+                    {`${impDelta >= 0 ? "+" : ""}${impDelta.toLocaleString("pt-BR")} vs mês anterior`}
                   </Text>
                 )}
               </View>
             ) : (
-              <Text style={[S.detalhe, { color: colors.textMuted }]}>
-                Registre no check-in mensal ou use o lápis
-              </Text>
+              <Text style={[sc.det, { color: colors.textMuted }]}>Registre no check-in mensal ou use o lápis</Text>
             )}
           </GoalCard>
 
-          {/* ── PROJETOS À PARTE ── */}
-          <Text style={[S.sectionLabel, { color: colors.textMuted }]}>
-            PROJETOS À PARTE
-          </Text>
+          {/* PROJETOS À PARTE */}
+          <Text style={[sc.sec, { color: colors.textMuted }]}>PROJETOS À PARTE</Text>
 
-          {/* Frezze */}
           <GoalCard
-            status={frezzeStatus}
+            status={frezzeConq ? "conquistado" : "pendente"}
             titulo="Frezze — mantendo proximidade"
             colors={colors}
-            onPress={() =>
-              toggleBinary(
-                frezzeMeta,
-                frezzeConquistado,
-                "projetos",
-                "Frezze — mantendo proximidade"
-              )
-            }
+            checked={frezzeConq}
+            onPress={() => toggleBinary(frezzeMeta, frezzeConq, "projetos", "Frezze — mantendo proximidade")}
           >
-            <Text style={[S.detalhe, { color: colors.textMuted }]}>
-              {frezzeConquistado ? "Em dia" : "Ainda não"}
-            </Text>
+            <Text style={[sc.det, { color: colors.textMuted }]}>{frezzeConq ? "Em dia" : "Toque para marcar"}</Text>
           </GoalCard>
 
-          {/* Projeto paralelo */}
           <GoalCard
-            status={projetoStatus}
+            status={projetoConq ? "em_andamento" : "pendente"}
             titulo="Desenvolvendo algum projeto à parte"
             colors={colors}
-            onPress={() =>
-              toggleBinary(
-                projetoMeta,
-                projetoConquistado,
-                "projetos",
-                "Desenvolvendo algum projeto à parte"
-              )
-            }
+            checked={projetoConq}
+            onPress={() => toggleBinary(projetoMeta, projetoConq, "projetos", "Desenvolvendo algum projeto à parte")}
           >
-            {projetoConquistado ? (
-              <TextInput
-                style={[
-                  S.projetoInput,
-                  {
-                    backgroundColor: colors.surfaceSecondary,
-                    color: colors.text,
-                    borderColor: colors.border,
-                  },
-                ]}
-                placeholder="Nome do projeto..."
-                placeholderTextColor={colors.textMuted}
-                value={projetoName}
-                onChangeText={setProjetoName}
-                onBlur={handleProjetoNameBlur}
-              />
+            {projetoConq ? (
+              <View onStartShouldSetResponder={() => true}>
+                <TextInput
+                  style={[
+                    sc.projetoInput,
+                    { backgroundColor: colors.surfaceSecondary, color: colors.text, borderColor: colors.border },
+                  ]}
+                  placeholder="Nome do projeto..."
+                  placeholderTextColor={colors.textMuted}
+                  value={projetoName}
+                  onChangeText={setProjetoName}
+                  onBlur={handleProjetoBlur}
+                />
+              </View>
             ) : (
-              <Text style={[S.detalhe, { color: colors.textMuted }]}>
-                Toque para marcar como ativo
-              </Text>
+              <Text style={[sc.det, { color: colors.textMuted }]}>Toque para marcar como ativo</Text>
             )}
           </GoalCard>
 
         </ScrollView>
       )}
 
-      {/* Modals */}
-      <EditModal
-        visible={editModal != null}
-        title={editModal?.title ?? ""}
-        placeholder={editModal?.placeholder ?? ""}
-        keyboardType={editModal?.keyboard ?? "numeric"}
-        onSave={handleEditSave}
-        onClose={() => setEditModal(null)}
-        colors={colors}
-      />
-      <LevelPickerModal
-        visible={levelModalOpen}
-        current={inglesLevel}
-        onSelect={handleInglesLevel}
-        onClose={() => setLevelModalOpen(false)}
-        colors={colors}
-      />
+      {/* Overlays — absolutely positioned inside root View */}
+      {activeEdit != null && (
+        <Overlay onClose={() => setEditKey(null)}>
+          <EditSheet
+            title={activeEdit.title}
+            placeholder={activeEdit.placeholder}
+            keyboardType={activeEdit.kbd}
+            onSave={handleEditSave}
+            onClose={() => setEditKey(null)}
+            colors={colors}
+          />
+        </Overlay>
+      )}
+      {levelOpen && (
+        <Overlay onClose={() => setLevelOpen(false)}>
+          <LevelSheet
+            current={inglesLevel}
+            onSelect={handleInglesLevel}
+            onClose={() => setLevelOpen(false)}
+            colors={colors}
+          />
+        </Overlay>
+      )}
     </View>
   );
 }
 
-const S = StyleSheet.create({
+const sc = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerTitle: {
-    fontSize: 32,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: -0.5,
-  },
-  scroll: {
-    padding: 16,
-    paddingBottom: 56,
-    gap: 10,
-  },
-  sectionLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 0.8,
-    marginTop: 18,
-    marginBottom: 2,
-  },
-  detalhe: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 17,
-  },
-  bigValue: {
-    fontSize: 22,
-    fontFamily: "Inter_700Bold",
-  },
-  bigValueSub: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-  },
-  metricRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flexWrap: "wrap",
-  },
-  delta: {
-    fontSize: 13,
-    fontFamily: "Inter_500Medium",
-  },
-  projetoInput: {
-    borderRadius: 8,
-    borderWidth: 1,
-    padding: 10,
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-  },
+  header: { paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  title: { fontSize: 32, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
+  scroll: { padding: 16, paddingBottom: 56, gap: 10 },
+  sec: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 0.8, marginTop: 18, marginBottom: 2 },
+  det: { fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 17 },
+  bigVal: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  bigSub: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  metricRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  delta: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  projetoInput: { borderRadius: 8, borderWidth: 1, padding: 10, fontSize: 13, fontFamily: "Inter_400Regular" },
 });

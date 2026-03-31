@@ -1,0 +1,17 @@
+Several interactive elements are broken and need to be fixed. Please address each one:
+BROKEN INTERACTIONS — fix all of these:
+
+"Corri uma meia maratona" — tapping the card does nothing. Fix: tapping the card should toggle between "Pendente" and "Conquistado" (green). Add a visible circle/checkbox on the right side of the card that fills with a checkmark when tapped.
+"% de gordura corporal (BF)" — the pencil icon does nothing. Fix: tapping the pencil must open a modal with a number input field (e.g. "14%") and a Save button. On save, update the card to show "Atual: X% → Meta: 11%" and store the value in Supabase.
+"Inglês nível C1" — the pencil icon does nothing. Fix: tapping the pencil must open a modal with a dropdown/selector: A1 / A2 / B1 / B2 / C1 / C2. On save, show the selected level on the card (e.g. "Nível atual: B2"). If C1 or C2 is selected, auto-mark as "Conquistado".
+"Li 12 livros em 2026" — fix the accumulation logic. The pencil should open a modal asking "Quantos livros você leu no total até agora?". This replaces the current total (it's a running total, not an addition). However, when asked in the monthly check-in, the input should be "Quantos livros você leu ESTE MÊS?" and the app adds that number to the existing total automatically.
+"Impressões mensais" — the pencil does nothing. Fix: same pattern as Seguidores. Tapping pencil opens modal to input this month's number. Store each month's value with the date. Show on card: current month's number + delta vs previous month (e.g. "45.200 impressões | +8.300 vs mês anterior").
+"Seguidores LinkedIn" — pencil works but missing growth comparison. Fix: after saving a new monthly value, calculate and display the delta vs the previous saved month. Example: "12.340 seguidores | +340 vs mês anterior". If it's the first entry, just show the number with no delta.
+"Frezze — mantendo proximidade" — tapping does nothing. Fix: same as meia maratona — tap to toggle Pendente/Conquistado with visible checkbox.
+"Desenvolvendo algum projeto à parte" — tapping does nothing. Fix: tap to toggle. When marked as active (Em andamento), show a small text input inline on the card for the project name.
+
+GENERAL:
+
+Every card that is tap-to-toggle must have a visible circle on the right that becomes a filled green checkmark when conquered.
+All pencil/edit icons must be functional — if an icon exists on a card, it must open a modal.
+Test every single interactive element before responding.

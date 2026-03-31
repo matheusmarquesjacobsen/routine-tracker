@@ -141,6 +141,24 @@ export function CheckinProvider({ children }: { children: React.ReactNode }) {
     if (result.data) {
       setExistingId(result.data.id);
       setSavedToday(true);
+      // If monthly check-in includes books read this month, add to running total in metas
+      if (form.livros_mes != null && form.livros_mes > 0) {
+        const { data: livrosMeta } = await supabase
+          .from("metas")
+          .select("*")
+          .ilike("titulo", "%livro%")
+          .maybeSingle();
+        const currentTotal = (livrosMeta as { valor_atual: number | null } | null)?.valor_atual ?? 0;
+        const newTotal = currentTotal + form.livros_mes;
+        if (livrosMeta) {
+          await supabase.from("metas").update({ valor_atual: newTotal }).eq("id", (livrosMeta as { id: string }).id);
+        } else {
+          await supabase.from("metas").insert({
+            area: "conhecimento", titulo: "Livros 2026",
+            tipo_resposta: "number", valor_alvo: 12, valor_atual: newTotal,
+          });
+        }
+      }
     }
     setIsSaving(false);
     return { success: true, id: result.data?.id };

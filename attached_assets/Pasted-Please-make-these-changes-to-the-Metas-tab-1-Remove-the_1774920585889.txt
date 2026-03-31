@@ -1,0 +1,44 @@
+Please make these changes to the Metas tab:
+1. Remove the Fitness, Trabalho and Outras sub-tabs entirely. Keep only "Grandes Objetivos" as a single scrollable screen with all goals.
+2. Fix each goal card as follows:
+FINANCEIRO — "Reserva / Dinheiro investido":
+
+Show progress bar: current amount vs R$60.000 target
+Add an edit button (pencil icon) on the card that opens a modal where user can type the current invested amount. This value is saved to Supabase and updates the card.
+
+TRABALHO — Replace all work goals with a single card:
+
+Title: "Energia média no trabalho"
+Show the average of all energia_trabalho values from the checkins table since January 1st 2026 up to today
+Display as: "X.X / 10 — média do ano"
+No binary checkbox, no editable field — purely calculated from check-ins
+
+FITNESS:
+
+"Corri uma meia maratona" — keep as binary tap-to-mark
+"% de gordura corporal (BF)" — show current BF% vs 11% target. Add edit button that opens modal to update current BF%. This value comes from monthly check-in. Show: "Atual: X% → Meta: 11%"
+"Sono em dia" — show "X% das noites do ano com 7h+" calculated from all checkins since Jan 1st
+
+CONHECIMENTO:
+
+"Inglês nível C1" — add edit button to open modal where user sets their current level (A1/A2/B1/B2/C1/C2). Show current level on the card. When user selects C1 or above, card auto-marks as "Conquistado"
+"Li 12 livros em 2026" — show "X de 12 livros". Add edit button to manually set how many books read so far. Also ask this in the monthly check-in (last day of month): "Quantos livros você leu no total até agora em 2026?" (number input)
+
+MARCA PESSOAL:
+
+"Seguidores LinkedIn" — add edit button to input this month's follower count. Store each monthly entry. Show on card: current month number + growth vs previous month (e.g. "+340 vs mês anterior")
+"Impressões mensais" — same pattern: edit button, store monthly, show current + growth vs previous month
+
+PROJETOS À PARTE:
+
+"Frezze — mantendo proximidade" — keep as binary tap-to-mark
+"Desenvolvendo algum projeto à parte" — keep as binary + show project name if marked yes (editable text field inline)
+Fix the layout so all cards are fully visible without being cut off. Ensure the screen scrolls properly to show all content including Projetos à parte section.
+
+3. General UX fixes for all cards:
+
+All cards should have consistent padding and not be cut off at screen edges
+"Pendente" status should show in gray (not mix of colors)
+"Em andamento" in amber
+"Conquistado" in green
+Remove the italic "Toque para marcar como conquistado" hint text — it's visual noise. The tap behavior is implicit.

@@ -651,7 +651,7 @@ export default function CheckinScreen() {
           <>
             <SectionHeader label="Conhecimento — Métricas do mês" icon="book-open" colors={colors} />
             <TextRow
-              label="Quantos livros você leu esse mês?"
+              label="Quantos livros você leu no total até agora em 2026?"
               value={form.livros_mes != null ? String(form.livros_mes) : ""}
               onChange={(v) => setField("livros_mes", v ? Number(v) : null)}
               placeholder="0"

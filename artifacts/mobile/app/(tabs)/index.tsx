@@ -241,29 +241,23 @@ const sv = StyleSheet.create({
 
 // ── Monthly check-in form type ────────────────────────────────────────────────
 type MonthlyForm = {
-  poupanca_mes: number | null;
-  saldo_total: number | null;
-  realizou_consulta: boolean | null;
-  tratamento_estomago: boolean | null;
+  valor_guardado_mes: number | null;
+  saldo_total_atual: number | null;
+  consulta_realizada: boolean | null;
+  tratamento_ok: boolean | null;
   trabalhou_projeto: boolean | null;
-  qual_projeto: string | null;
+  qual_projeto_avancos: string | null;
   bf_atual: number | null;
-  livros_mes: number | null;
-  linkedin_seguidores: number | null;
-  linkedin_impressoes: number | null;
 };
 
 const defaultMonthly = (): MonthlyForm => ({
-  poupanca_mes: null,
-  saldo_total: null,
-  realizou_consulta: null,
-  tratamento_estomago: null,
+  valor_guardado_mes: null,
+  saldo_total_atual: null,
+  consulta_realizada: null,
+  tratamento_ok: null,
   trabalhou_projeto: null,
-  qual_projeto: null,
+  qual_projeto_avancos: null,
   bf_atual: null,
-  livros_mes: null,
-  linkedin_seguidores: null,
-  linkedin_impressoes: null,
 });
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -294,16 +288,13 @@ export default function CheckinScreen() {
       const { data } = await supabase.from("checkins").select("*").eq("data", key).maybeSingle();
       if (data) {
         setMonthly({
-          poupanca_mes: data.poupanca_mes ?? null,
-          saldo_total: data.saldo_total ?? null,
-          realizou_consulta: data.realizou_consulta ?? null,
-          tratamento_estomago: data.tratamento_estomago ?? null,
+          valor_guardado_mes: data.valor_guardado_mes ?? null,
+          saldo_total_atual: data.saldo_total_atual ?? null,
+          consulta_realizada: data.consulta_realizada ?? null,
+          tratamento_ok: data.tratamento_ok ?? null,
           trabalhou_projeto: data.trabalhou_projeto ?? null,
-          qual_projeto: data.qual_projeto ?? null,
+          qual_projeto_avancos: data.qual_projeto_avancos ?? null,
           bf_atual: data.bf_atual ?? null,
-          livros_mes: data.livros_mes ?? null,
-          linkedin_seguidores: data.linkedin_seguidores ?? null,
-          linkedin_impressoes: data.linkedin_impressoes ?? null,
         });
         setMonthlyId(data.id);
         setSavedMonthly(true);
@@ -340,18 +331,6 @@ export default function CheckinScreen() {
       if (e) { setMonthlyError(e.message); setIsSavingMonthly(false); return; }
       savedId = data?.id ?? null;
       setMonthlyId(savedId);
-    }
-
-    // Accumulate livros_mes into metas total
-    if (monthly.livros_mes != null && monthly.livros_mes > 0) {
-      const { data: livrosMeta } = await supabase.from("metas").select("*").ilike("titulo", "%livro%").maybeSingle();
-      const current = (livrosMeta as { valor_atual: number | null } | null)?.valor_atual ?? 0;
-      const newTotal = current + monthly.livros_mes;
-      if (livrosMeta) {
-        await supabase.from("metas").update({ valor_atual: newTotal }).eq("id", (livrosMeta as { id: string }).id);
-      } else {
-        await supabase.from("metas").insert({ area: "conhecimento", titulo: "Livros 2026", tipo_resposta: "number", valor_alvo: 12, valor_atual: newTotal });
-      }
     }
 
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -433,8 +412,8 @@ export default function CheckinScreen() {
               <SectionHeader label="Financeiro" icon="dollar-sign" colors={colors} />
               <TextRow
                 label="Quanto guardou esse mês? (R$)"
-                value={monthly.poupanca_mes != null ? String(monthly.poupanca_mes) : ""}
-                onChange={(v) => setM("poupanca_mes", v ? Number(v) : null)}
+                value={monthly.valor_guardado_mes != null ? String(monthly.valor_guardado_mes) : ""}
+                onChange={(v) => setM("valor_guardado_mes", v ? Number(v) : null)}
                 placeholder="0,00"
                 keyboardType="decimal-pad"
                 colors={colors}
@@ -442,17 +421,17 @@ export default function CheckinScreen() {
               <Divider colors={colors} />
               <TextRow
                 label="Saldo total atual (R$)"
-                value={monthly.saldo_total != null ? String(monthly.saldo_total) : ""}
-                onChange={(v) => setM("saldo_total", v ? Number(v) : null)}
+                value={monthly.saldo_total_atual != null ? String(monthly.saldo_total_atual) : ""}
+                onChange={(v) => setM("saldo_total_atual", v ? Number(v) : null)}
                 placeholder="0,00"
                 keyboardType="decimal-pad"
                 colors={colors}
               />
 
               <SectionHeader label="Saúde" icon="heart" colors={colors} />
-              <BoolToggle label="Realizou consulta ou exame?" value={monthly.realizou_consulta} onChange={(v) => setM("realizou_consulta", v)} colors={colors} />
+              <BoolToggle label="Realizou consulta ou exame?" value={monthly.consulta_realizada} onChange={(v) => setM("consulta_realizada", v)} colors={colors} />
               <Divider colors={colors} />
-              <BoolToggle label="Tratamento do estômago em dia?" value={monthly.tratamento_estomago} onChange={(v) => setM("tratamento_estomago", v)} colors={colors} />
+              <BoolToggle label="Tratamento do estômago em dia?" value={monthly.tratamento_ok} onChange={(v) => setM("tratamento_ok", v)} colors={colors} />
 
               <SectionHeader label="Projetos à Parte" icon="layers" colors={colors} />
               <BoolToggle label="Trabalhou em algum projeto?" value={monthly.trabalhou_projeto} onChange={(v) => setM("trabalhou_projeto", v)} colors={colors} />
@@ -461,8 +440,8 @@ export default function CheckinScreen() {
                   <Divider colors={colors} />
                   <TextRow
                     label="Qual projeto e o que avançou?"
-                    value={monthly.qual_projeto ?? ""}
-                    onChange={(v) => setM("qual_projeto", v || null)}
+                    value={monthly.qual_projeto_avancos ?? ""}
+                    onChange={(v) => setM("qual_projeto_avancos", v || null)}
                     placeholder="Descreva o projeto e o progresso..."
                     multiline
                     colors={colors}
@@ -477,34 +456,6 @@ export default function CheckinScreen() {
                 onChange={(v) => setM("bf_atual", v ? Number(v) : null)}
                 placeholder="Ex: 14.5"
                 keyboardType="decimal-pad"
-                colors={colors}
-              />
-              <Divider colors={colors} />
-              <TextRow
-                label="Quantos livros você leu este mês?"
-                value={monthly.livros_mes != null ? String(monthly.livros_mes) : ""}
-                onChange={(v) => setM("livros_mes", v ? Number(v) : null)}
-                placeholder="0"
-                keyboardType="number-pad"
-                colors={colors}
-              />
-
-              <SectionHeader label="Marca Pessoal — Métricas do mês" icon="bar-chart-2" colors={colors} />
-              <TextRow
-                label="Seguidores no LinkedIn (total atual)"
-                value={monthly.linkedin_seguidores != null ? String(monthly.linkedin_seguidores) : ""}
-                onChange={(v) => setM("linkedin_seguidores", v ? Number(v) : null)}
-                placeholder="Ex: 1250"
-                keyboardType="number-pad"
-                colors={colors}
-              />
-              <Divider colors={colors} />
-              <TextRow
-                label="Impressões mensais no LinkedIn"
-                value={monthly.linkedin_impressoes != null ? String(monthly.linkedin_impressoes) : ""}
-                onChange={(v) => setM("linkedin_impressoes", v ? Number(v) : null)}
-                placeholder="Ex: 4800"
-                keyboardType="number-pad"
                 colors={colors}
               />
 

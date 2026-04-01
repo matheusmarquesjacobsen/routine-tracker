@@ -400,13 +400,13 @@ function QualitativoTab({ colors }: { colors: typeof Colors.light }) {
           .limit(50),
         supabase
           .from("checkins")
-          .select("id, data, avancos_trabalho, qual_projeto")
+          .select("id, data, avancos_trabalho, qual_projeto_avancos")
           .gte("data", fromDate)
           .order("data", { ascending: false })
           .limit(50),
       ]);
 
-      type CheckinFeedRow = { id: string; data: string; avancos_trabalho: string | null; qual_projeto: string | null };
+      type CheckinFeedRow = { id: string; data: string; avancos_trabalho: string | null; qual_projeto_avancos: string | null };
 
       const feed: FeedEntry[] = [];
 
@@ -422,8 +422,8 @@ function QualitativoTab({ colors }: { colors: typeof Colors.light }) {
         if (c.avancos_trabalho) {
           feed.push({ id: `a-${c.id}`, date: c.data, type: "avanco", content: c.avancos_trabalho });
         }
-        if (c.qual_projeto) {
-          feed.push({ id: `p-${c.id}`, date: c.data, type: "projeto", content: c.qual_projeto });
+        if (c.qual_projeto_avancos) {
+          feed.push({ id: `p-${c.id}`, date: c.data, type: "projeto", content: c.qual_projeto_avancos });
         }
       }
 

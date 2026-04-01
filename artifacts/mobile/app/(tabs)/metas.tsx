@@ -351,22 +351,17 @@ export default function MetasScreen() {
   const inglesStatus: GoalStatus = inglesConq ? "conquistado" : inglesLevel ? "em_andamento" : "pendente";
 
   const livrosMeta  = byId(META_IDS.livros);
-  const livrosSumCk = yearCk.filter((c) => c.livros_mes != null).reduce((s, c) => s + (c.livros_mes ?? 0), 0);
-  const livrosAtual = livrosMeta?.valor_atual ?? livrosSumCk;
+  const livrosAtual = livrosMeta?.valor_atual ?? 0;
   const livrosStatus: GoalStatus = livrosAtual >= 12 ? "conquistado" : livrosAtual >= 3 ? "em_andamento" : "pendente";
 
   const segMeta  = byId(META_IDS.linkedin_seg);
-  const segCk    = checkins.filter((c) => c.linkedin_seguidores != null).sort((a, b) => b.data.localeCompare(a.data));
-  const segAtual: number | null = segMeta?.valor_atual ?? segCk[0]?.linkedin_seguidores ?? null;
-  const segPrev: number | null  = segCk[1]?.linkedin_seguidores ?? null;
-  const segDelta = segAtual != null && segPrev != null ? segAtual - segPrev : null;
+  const segAtual: number | null = segMeta?.valor_atual ?? null;
+  const segDelta: number | null = null;
   const segStatus: GoalStatus   = segAtual != null ? "em_andamento" : "pendente";
 
   const impMeta  = byId(META_IDS.linkedin_imp);
-  const impCk    = checkins.filter((c) => c.linkedin_impressoes != null).sort((a, b) => b.data.localeCompare(a.data));
-  const impAtual: number | null = impMeta?.valor_atual ?? impCk[0]?.linkedin_impressoes ?? null;
-  const impPrev: number | null  = impCk[1]?.linkedin_impressoes ?? null;
-  const impDelta = impAtual != null && impPrev != null ? impAtual - impPrev : null;
+  const impAtual: number | null = impMeta?.valor_atual ?? null;
+  const impDelta: number | null = null;
   const impStatus: GoalStatus   = impAtual != null ? "em_andamento" : "pendente";
 
   const findMeta = (area: string, kw: string) =>

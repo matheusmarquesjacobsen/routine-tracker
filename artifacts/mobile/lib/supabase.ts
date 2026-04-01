@@ -19,27 +19,17 @@ export type Checkin = {
   data: string; // YYYY-MM-DD
   treinou: boolean | null;
   dormiu_7h: boolean | null;
-  pre_treino_dieta: boolean | null;
-  cafe_dieta: boolean | null;
-  almoco_dieta: boolean | null;
-  lanche_dieta: boolean | null;
-  janta_dieta: boolean | null;
+  pre_treino_ok: boolean | null;
+  cafe_ok: boolean | null;
+  almoco_ok: boolean | null;
+  lanche_ok: boolean | null;
+  janta_ok: boolean | null;
   energia_trabalho: number | null;
-  avanco_dia: string | null;
+  avancos_trabalho: string | null;
   leu_noticias: boolean | null;
-  leu_10_paginas: boolean | null;
+  leu_livro: boolean | null;
   praticou_ingles: boolean | null;
-  post_linkedin: boolean | null;
-  poupanca_mes: number | null;
-  saldo_total: number | null;
-  realizou_consulta: boolean | null;
-  tratamento_estomago: boolean | null;
-  trabalhou_projeto: boolean | null;
-  qual_projeto: string | null;
-  bf_atual: number | null;
-  livros_mes: number | null;
-  linkedin_seguidores: number | null;
-  linkedin_impressoes: number | null;
+  postou_linkedin: boolean | null;
   created_at: string;
 };
 

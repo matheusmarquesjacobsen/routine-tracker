@@ -195,7 +195,7 @@ function calcMetrics(checkins: Checkin[]): Metrics {
   let mealsTrue = 0;
   let mealsTotal = 0;
   for (const c of checkins) {
-    const meals = [c.pre_treino_dieta, c.cafe_dieta, c.almoco_dieta, c.lanche_dieta, c.janta_dieta];
+    const meals = [c.pre_treino_ok, c.cafe_ok, c.almoco_ok, c.lanche_ok, c.janta_ok];
     for (const m of meals) {
       if (m !== null) {
         mealsTotal++;
@@ -208,8 +208,8 @@ function calcMetrics(checkins: Checkin[]): Metrics {
     totalCheckins: n,
     pctRefeicoes: mealsTotal > 0 ? Math.round((mealsTrue / mealsTotal) * 100) : 0,
     pctSono7h: Math.round((checkins.filter((c) => c.dormiu_7h === true).length / n) * 100),
-    postsLinkedIn: checkins.filter((c) => c.post_linkedin === true).length,
-    diasLivro: checkins.filter((c) => c.leu_10_paginas === true).length,
+    postsLinkedIn: checkins.filter((c) => c.postou_linkedin === true).length,
+    diasLivro: checkins.filter((c) => c.leu_livro === true).length,
     diasIngles: checkins.filter((c) => c.praticou_ingles === true).length,
   };
 }
@@ -400,7 +400,7 @@ function QualitativoTab({ colors }: { colors: typeof Colors.light }) {
           .limit(50),
         supabase
           .from("checkins")
-          .select("id, data, avanco_dia, qual_projeto")
+          .select("id, data, avancos_trabalho")
           .gte("data", fromDate)
           .order("data", { ascending: false })
           .limit(50),
@@ -416,12 +416,9 @@ function QualitativoTab({ colors }: { colors: typeof Colors.light }) {
         }
       }
 
-      for (const c of (checkinsRes.data ?? []) as Pick<Checkin, "id" | "data" | "avanco_dia" | "qual_projeto">[]) {
-        if (c.avanco_dia) {
-          feed.push({ id: `a-${c.id}`, date: c.data, type: "avanco", content: c.avanco_dia });
-        }
-        if (c.qual_projeto) {
-          feed.push({ id: `p-${c.id}`, date: c.data, type: "projeto", content: c.qual_projeto });
+      for (const c of (checkinsRes.data ?? []) as Pick<Checkin, "id" | "data" | "avancos_trabalho">[]) {
+        if (c.avancos_trabalho) {
+          feed.push({ id: `a-${c.id}`, date: c.data, type: "avanco", content: c.avancos_trabalho });
         }
       }
 

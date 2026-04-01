@@ -31,13 +31,13 @@ function formatCheckins(checkins: Checkin[]): string {
   return checkins
     .map((c) => {
       const meals = [
-        c.pre_treino_dieta,
-        c.cafe_dieta,
-        c.almoco_dieta,
-        c.lanche_dieta,
-        c.janta_dieta,
+        c.pre_treino_ok,
+        c.cafe_ok,
+        c.almoco_ok,
+        c.lanche_ok,
+        c.janta_ok,
       ].filter(Boolean).length;
-      return `${c.data}: treinou=${c.treinou ? "sim" : "não"}, dormiu7h=${c.dormiu_7h ? "sim" : "não"}, refeições=${meals}/5, energia=${c.energia_trabalho ?? "-"}/10, avanço="${c.avanco_dia ?? "-"}", inglês=${c.praticou_ingles ? "sim" : "não"}, linkedin=${c.post_linkedin ? "sim" : "não"}`;
+      return `${c.data}: treinou=${c.treinou ? "sim" : "não"}, dormiu7h=${c.dormiu_7h ? "sim" : "não"}, refeições=${meals}/5, energia=${c.energia_trabalho ?? "-"}/10, avanço="${c.avancos_trabalho ?? "-"}", inglês=${c.praticou_ingles ? "sim" : "não"}, linkedin=${c.postou_linkedin ? "sim" : "não"}`;
     })
     .join("\n");
 }
@@ -71,13 +71,13 @@ export async function generateCheckinFeedback(
   if (!client) return null;
   const systemPrompt = SYSTEM_PROMPT(formatCheckins(recentCheckins));
   const meals = [
-    checkin.pre_treino_dieta,
-    checkin.cafe_dieta,
-    checkin.almoco_dieta,
-    checkin.lanche_dieta,
-    checkin.janta_dieta,
+    checkin.pre_treino_ok,
+    checkin.cafe_ok,
+    checkin.almoco_ok,
+    checkin.lanche_ok,
+    checkin.janta_ok,
   ].filter(Boolean).length;
-  const userMsg = `Acabei de salvar meu check-in de ${checkin.data}. Treinou: ${checkin.treinou ? "sim" : "não"}. Dormiu 7h: ${checkin.dormiu_7h ? "sim" : "não"}. Refeições na dieta: ${meals}/5. Energia: ${checkin.energia_trabalho}/10. Avanço: "${checkin.avanco_dia ?? "não informado"}". Responda em JSON com dois campos: "feedback" (3-5 linhas diretas sobre o dia, pontos positivos e o que melhorar) e "palavra_do_dia" (uma única palavra ou frase curtíssima que resume a essência do dia — ex: "Consistência", "Dia sólido", "Recarregar"). Só JSON, sem markdown.`;
+  const userMsg = `Acabei de salvar meu check-in de ${checkin.data}. Treinou: ${checkin.treinou ? "sim" : "não"}. Dormiu 7h: ${checkin.dormiu_7h ? "sim" : "não"}. Refeições na dieta: ${meals}/5. Energia: ${checkin.energia_trabalho}/10. Avanço: "${checkin.avancos_trabalho ?? "não informado"}". Responda em JSON com dois campos: "feedback" (3-5 linhas diretas sobre o dia, pontos positivos e o que melhorar) e "palavra_do_dia" (uma única palavra ou frase curtíssima que resume a essência do dia — ex: "Consistência", "Dia sólido", "Recarregar"). Só JSON, sem markdown.`;
   const response = await client.chat.completions.create({
     model: "gpt-4o",
     messages: [

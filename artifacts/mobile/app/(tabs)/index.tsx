@@ -105,7 +105,7 @@ const bt = StyleSheet.create({
 
 function CollapsibleAlimentacao({ form, setField, colors }: { form: ReturnType<typeof useCheckin>["form"]; setField: ReturnType<typeof useCheckin>["setField"]; colors: typeof Colors.light }) {
   const [open, setOpen] = useState(false);
-  const meals = [form.pre_treino_dieta, form.cafe_dieta, form.almoco_dieta, form.lanche_dieta, form.janta_dieta];
+  const meals = [form.pre_treino_ok, form.cafe_ok, form.almoco_ok, form.lanche_ok, form.janta_ok];
   const totalSim = meals.filter((v) => v === true).length;
   const answered = meals.some((v) => v !== null);
   return (
@@ -125,11 +125,11 @@ function CollapsibleAlimentacao({ form, setField, colors }: { form: ReturnType<t
       </TouchableOpacity>
       {open && (
         <View style={[ca.body, { backgroundColor: colors.surfaceSecondary }]}>
-          <BoolToggle label="Pré-treino dentro da dieta?" value={form.pre_treino_dieta} onChange={(v) => setField("pre_treino_dieta", v)} colors={colors} />
-          <BoolToggle label="Café da manhã dentro da dieta?" value={form.cafe_dieta} onChange={(v) => setField("cafe_dieta", v)} colors={colors} />
-          <BoolToggle label="Almoço dentro da dieta?" value={form.almoco_dieta} onChange={(v) => setField("almoco_dieta", v)} colors={colors} />
-          <BoolToggle label="Lanche da tarde dentro da dieta?" value={form.lanche_dieta} onChange={(v) => setField("lanche_dieta", v)} colors={colors} />
-          <BoolToggle label="Janta dentro da dieta?" value={form.janta_dieta} onChange={(v) => setField("janta_dieta", v)} colors={colors} />
+          <BoolToggle label="Pré-treino dentro da dieta?" value={form.pre_treino_ok} onChange={(v) => setField("pre_treino_ok", v)} colors={colors} />
+          <BoolToggle label="Café da manhã dentro da dieta?" value={form.cafe_ok} onChange={(v) => setField("cafe_ok", v)} colors={colors} />
+          <BoolToggle label="Almoço dentro da dieta?" value={form.almoco_ok} onChange={(v) => setField("almoco_ok", v)} colors={colors} />
+          <BoolToggle label="Lanche da tarde dentro da dieta?" value={form.lanche_ok} onChange={(v) => setField("lanche_ok", v)} colors={colors} />
+          <BoolToggle label="Janta dentro da dieta?" value={form.janta_ok} onChange={(v) => setField("janta_ok", v)} colors={colors} />
         </View>
       )}
     </View>
@@ -408,8 +408,8 @@ export default function CheckinScreen() {
               <Divider colors={colors} />
               <TextRow
                 label="Principal avanço do dia"
-                value={form.avanco_dia ?? ""}
-                onChange={(v) => setField("avanco_dia", v || null)}
+                value={form.avancos_trabalho ?? ""}
+                onChange={(v) => setField("avancos_trabalho", v || null)}
                 placeholder="O que foi conquistado hoje?"
                 multiline
                 colors={colors}
@@ -418,12 +418,12 @@ export default function CheckinScreen() {
               <SectionHeader label="Conhecimento" icon="book-open" colors={colors} />
               <BoolToggle label="Leu notícias hoje?" value={form.leu_noticias} onChange={(v) => setField("leu_noticias", v)} colors={colors} />
               <Divider colors={colors} />
-              <BoolToggle label="Leu 10 páginas do livro?" value={form.leu_10_paginas} onChange={(v) => setField("leu_10_paginas", v)} colors={colors} />
+              <BoolToggle label="Leu 10 páginas do livro?" value={form.leu_livro} onChange={(v) => setField("leu_livro", v)} colors={colors} />
               <Divider colors={colors} />
               <BoolToggle label="Praticou inglês hoje?" value={form.praticou_ingles} onChange={(v) => setField("praticou_ingles", v)} colors={colors} />
 
               <SectionHeader label="Marca Pessoal" icon="linkedin" colors={colors} />
-              <BoolToggle label="Fez post no LinkedIn hoje?" value={form.post_linkedin} onChange={(v) => setField("post_linkedin", v)} colors={colors} />
+              <BoolToggle label="Fez post no LinkedIn hoje?" value={form.postou_linkedin} onChange={(v) => setField("postou_linkedin", v)} colors={colors} />
 
               <SaveButton onPress={handleSaveDaily} loading={isSaving} saved={savedToday} label="check-in do dia" colors={colors} />
               {error != null && <Text style={[s.errText, { color: colors.danger }]}>{error}</Text>}

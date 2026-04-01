@@ -29,27 +29,17 @@ const defaultForm = (): CheckinForm => ({
   data: localTodayString(),
   treinou: null,
   dormiu_7h: null,
-  pre_treino_dieta: null,
-  cafe_dieta: null,
-  almoco_dieta: null,
-  lanche_dieta: null,
-  janta_dieta: null,
+  pre_treino_ok: null,
+  cafe_ok: null,
+  almoco_ok: null,
+  lanche_ok: null,
+  janta_ok: null,
   energia_trabalho: 5,
-  avanco_dia: null,
+  avancos_trabalho: null,
   leu_noticias: null,
-  leu_10_paginas: null,
+  leu_livro: null,
   praticou_ingles: null,
-  post_linkedin: null,
-  poupanca_mes: null,
-  saldo_total: null,
-  realizou_consulta: null,
-  tratamento_estomago: null,
-  trabalhou_projeto: null,
-  qual_projeto: null,
-  bf_atual: null,
-  livros_mes: null,
-  linkedin_seguidores: null,
-  linkedin_impressoes: null,
+  postou_linkedin: null,
 });
 
 type CheckinContextType = {
@@ -141,24 +131,6 @@ export function CheckinProvider({ children }: { children: React.ReactNode }) {
     if (result.data) {
       setExistingId(result.data.id);
       setSavedToday(true);
-      // If monthly check-in includes books read this month, add to running total in metas
-      if (form.livros_mes != null && form.livros_mes > 0) {
-        const { data: livrosMeta } = await supabase
-          .from("metas")
-          .select("*")
-          .ilike("titulo", "%livro%")
-          .maybeSingle();
-        const currentTotal = (livrosMeta as { valor_atual: number | null } | null)?.valor_atual ?? 0;
-        const newTotal = currentTotal + form.livros_mes;
-        if (livrosMeta) {
-          await supabase.from("metas").update({ valor_atual: newTotal }).eq("id", (livrosMeta as { id: string }).id);
-        } else {
-          await supabase.from("metas").insert({
-            area: "conhecimento", titulo: "Livros 2026",
-            tipo_resposta: "number", valor_alvo: 12, valor_atual: newTotal,
-          });
-        }
-      }
     }
     setIsSaving(false);
     return { success: true, id: result.data?.id };

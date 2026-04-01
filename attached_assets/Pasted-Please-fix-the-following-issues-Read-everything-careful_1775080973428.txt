@@ -1,0 +1,65 @@
+Please fix the following issues. Read everything carefully before starting — do not make changes beyond what is listed here.
+
+1. Fix period filter buttons (affects both Histórico tabs):
+The period buttons (7d / 30d / 3m / Ano) are too large. Make them small compact pills — same style as the old version in the screenshots. Each button should be roughly 56px wide and 32px tall, with small text (13px). Remove the "Personalizado" option entirely.
+
+2. Histórico — Quantitativo tab:
+Split into two subsections:
+SUBSECTION 1 — "Métricas diárias" (affected by period filter):
+Show exactly these 6 metric cards in a 2-column grid (same as the old screenshot):
+
+Dias treinados (count)
+Refeições na dieta (%)
+Noites com 7h sono (%)
+Posts no LinkedIn (count)
+Dias lendo livro (count)
+Dias praticando inglês (count)
+All calculated from checkins table filtered by the selected period.
+
+SUBSECTION 2 — "Métricas mensais" (period filter uses months as unit):
+
+7d → show current month only
+30d → show last 1 month
+3m → show last 3 months
+Ano → show all months of 2026
+
+Show these metrics:
+
+"Guardado por mês" → bar chart: x=month, y=valor_guardado_mes from checkins. Title: "Guardado por mês (R$)"
+"Saldo total" → show most recent saldo_total_atual value within the selected period
+"Gordura corporal (BF%)" → line chart: x=month, y=bf_percentage from checkins. Show evolution over months.
+"Livros lidos" → bar chart: x=month, y=books added that month (calculated from monthly checkins). Show cumulative total as subtitle.
+"Projetos trabalhados" → list of project names from checkins where trabalhou_projeto=true, within the selected period. Show count + names.
+
+
+3. Histórico — Qualitativo tab:
+Add at the top (before the diary feed):
+
+"Energia média no trabalho" card showing average of energia_trabalho from checkins within the selected period. Show as: "X.X / 10" with a simple horizontal bar.
+
+The period filter also affects the qualitative feed — only show diary entries and AI feedback within the selected period.
+
+4. Fix check-in monthly fields UX:
+The fields for: BF%, livros, seguidores LinkedIn, impressões LinkedIn, projetos à parte text, and principal avanço do dia must use the MODAL pattern (like the old screenshot with the bottom sheet showing input + Cancelar + Salvar buttons).
+Do NOT use inline text inputs directly on the screen. Instead:
+
+Show the current value as static text on the row with a pencil icon on the right
+Tapping the pencil opens a bottom sheet modal with: title, text/number input, "Cancelar" button and "Salvar" button
+The modal uses KeyboardAvoidingView so the Save button is always visible above the keyboard
+
+Apply this pattern to ALL editable fields in the monthly check-in.
+
+5. Fix monthly check-in save button:
+The "Atualizar check-in do mês" button is hidden behind the keyboard. Fix:
+
+Wrap the entire monthly check-in scroll view in a KeyboardAvoidingView with behavior="padding"
+Add paddingBottom={100} to the scroll content so the button is never hidden behind the tab bar or keyboard
+The save button must always be reachable by scrolling
+
+
+6. Connect all data correctly:
+Ensure the following data flow is working:
+
+Daily check-in saves → reflected in Histórico Quantitativo (métricas diárias) and in Metas (treinos/semana, sono, refeições, posts LinkedIn, inglês)
+Monthly check-in saves → reflected in Histórico Quantitativo (métricas mensais) and in Metas (BF%, livros, reserva financeira, seguidores, impressões)
+Do not break any existing saves that are currently working

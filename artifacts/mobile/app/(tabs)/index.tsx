@@ -560,7 +560,7 @@ export default function CheckinScreen() {
       {/* Content */}
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView
-          contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 120 }]}
+          contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 100 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -694,19 +694,17 @@ export default function CheckinScreen() {
                 onSave={(v) => setM("impressoes_mes", v ? Number(v) : null)}
                 colors={colors}
               />
+
+              {/* Save button inside scroll so it's always reachable */}
+              <View style={{ paddingTop: 16 }}>
+                {monthlyError != null && (
+                  <Text style={[s.errText, { color: colors.danger, textAlign: "center", marginBottom: 8 }]}>{monthlyError}</Text>
+                )}
+                <SaveButton onPress={handleSaveMonthly} loading={isSavingMonthly} saved={savedMonthly} label="check-in do mês" colors={colors} />
+              </View>
             </>
           )}
         </ScrollView>
-
-        {/* Sticky save button for Mensal */}
-        {tab === "Mensal" && (
-          <View style={[s.stickyFooter, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: insets.bottom + 8 }]}>
-            {monthlyError != null && (
-              <Text style={[s.errText, { color: colors.danger, textAlign: "center", marginBottom: 4 }]}>{monthlyError}</Text>
-            )}
-            <SaveButton onPress={handleSaveMonthly} loading={isSavingMonthly} saved={savedMonthly} label="check-in do mês" colors={colors} />
-          </View>
-        )}
       </KeyboardAvoidingView>
     </View>
   );
@@ -722,5 +720,4 @@ const s = StyleSheet.create({
   savedText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   scroll: { flexGrow: 1, paddingTop: 8 },
   errText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 8, marginHorizontal: 16 },
-  stickyFooter: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, paddingHorizontal: 16 },
 });

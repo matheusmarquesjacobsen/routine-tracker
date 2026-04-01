@@ -1,0 +1,53 @@
+Fix these specific issues only. Do not change anything that is currently working.
+1. Restore "Personalizado" date picker in Histórico:
+Add back the custom date range option after "Ano". When tapped, show two date pickers (start date / end date) inline below the filter buttons. Apply the custom range as the active filter for both Quantitativo and Qualitativo tabs.
+2. Fix Histórico Qualitativo — remove unwanted content:
+Remove the "Avanço do dia" and "Projeto" cards from the qualitative feed entirely. This tab should only show:
+
+The "Energia média no trabalho" card at the top (already working — keep it)
+AI mentor feedback messages from the reflexoes table (tipo = 'feedback_ia')
+Nothing else. No diary entries, no project mentions.
+
+3. Fix Histórico Quantitativo — métricas mensais not showing:
+The monthly metrics section is empty. Debug and fix:
+
+Check if the monthly checkin data exists in Supabase — run: select * from checkins where valor_guardado_mes is not null or bf_percentual is not null limit 10
+The monthly metrics must read from the checkins table fields: valor_guardado_mes, saldo_total_atual, bf_percentual, livros_total_ano, seguidores_linkedin, impressoes_linkedin
+Apply the period filter using months (7d = current month, 30d = last month, 3m = last 3 months, Ano = all 2026)
+Show these monthly metrics:
+
+Guardado por mês: bar chart (x=month label, y=valor_guardado_mes)
+Saldo total atual: single value card showing most recent entry
+Gordura corporal BF%: line chart (x=month, y=bf_percentual)
+Livros lidos no ano: single value card showing most recent livros_total_ano
+Projetos trabalhados: list of project names where trabalhou_projeto=true
+
+
+If no data exists yet for the selected period, show "Sem dados para este período" placeholder
+
+4. Fix monthly check-in field UX — restore modal pattern:
+The following fields in the Mensal tab must use the bottom sheet modal pattern (show current value as static text + pencil icon → tap pencil → modal opens with input + Cancelar + Salvar buttons):
+
+Quanto guardou esse mês? (R$)
+Saldo total atual (R$)
+% de gordura atual (BF%)
+Quantos livros você leu até agora no ano?
+Seguidores no LinkedIn (total atual)
+Impressões mensais no LinkedIn
+Qual projeto e o que avançou?
+
+Currently these show as plain inline text inputs. Change all of them to the modal pattern. The modal must use KeyboardAvoidingView so Save button stays above keyboard.
+5. Fix data connection between check-ins and Metas tab:
+The Metas tab must read live data from Supabase. Specifically:
+
+"Treinos por semana" → count of treinou=true in checkins for current week
+"Sono em dia" → % of dormiu_7h=true in all 2026 checkins
+"Refeições na dieta" → average % of meal fields checked in current week checkins
+"Posts LinkedIn" → count of postou_linkedin=true in current week checkins
+"Inglês" → count of praticou_ingles=true in current week checkins
+"Energia média no trabalho" → average of energia_trabalho in all 2026 checkins
+"BF% atual" → most recent bf_percentual from checkins
+"Livros lidos" → most recent livros_total_ano from checkins
+"Reserva 2026" → most recent saldo_total_atual from checkins
+
+All of these must update automatically when new check-ins are saved. Do not hardcode any values.

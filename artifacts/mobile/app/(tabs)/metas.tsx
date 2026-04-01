@@ -342,8 +342,6 @@ export default function MetasScreen() {
   const finStatus: GoalStatus = finAtual >= finAlvo ? "conquistado" : finAtual > 0 ? "em_andamento" : "pendente";
 
   const bfMeta   = byId(META_IDS.bf);
-  const bfAtual: number | null = bfMeta?.valor_atual ?? checkins.find((c) => c.bf_atual != null)?.bf_atual ?? null;
-  const bfStatus: GoalStatus = bfAtual == null ? "pendente" : bfAtual <= 11 ? "conquistado" : bfAtual <= 15 ? "em_andamento" : "pendente";
 
   const inglesRow   = byId(META_IDS.ingles);
   const inglesLevel: string | null = inglesRow?.unidade ?? null;
@@ -351,9 +349,10 @@ export default function MetasScreen() {
   const inglesStatus: GoalStatus = inglesConq ? "conquistado" : inglesLevel ? "em_andamento" : "pendente";
 
   type CkMonthly = Checkin & {
+    bf_percentual?: number | null;
     livros_total_ano?: number | null;
-    seguidores_linkedin_mes?: number | null;
-    impressoes_mes?: number | null;
+    seguidores_linkedin?: number | null;
+    impressoes_linkedin?: number | null;
   };
   const ckM = checkins as CkMonthly[];
 
@@ -363,18 +362,52 @@ export default function MetasScreen() {
   const livrosStatus: GoalStatus = livrosAtual >= 12 ? "conquistado" : livrosAtual >= 3 ? "em_andamento" : "pendente";
 
   const segMeta  = byId(META_IDS.linkedin_seg);
-  const segCk    = ckM.filter((c) => c.seguidores_linkedin_mes != null).sort((a, b) => b.data.localeCompare(a.data));
-  const segAtual: number | null = segMeta?.valor_atual ?? segCk[0]?.seguidores_linkedin_mes ?? null;
-  const segPrev: number | null  = segCk[1]?.seguidores_linkedin_mes ?? null;
+  const segCk    = ckM.filter((c) => c.seguidores_linkedin != null).sort((a, b) => b.data.localeCompare(a.data));
+  const segAtual: number | null = segMeta?.valor_atual ?? segCk[0]?.seguidores_linkedin ?? null;
+  const segPrev: number | null  = segCk[1]?.seguidores_linkedin ?? null;
   const segDelta = segAtual != null && segPrev != null ? segAtual - segPrev : null;
   const segStatus: GoalStatus   = segAtual != null ? "em_andamento" : "pendente";
 
   const impMeta  = byId(META_IDS.linkedin_imp);
-  const impCk    = ckM.filter((c) => c.impressoes_mes != null).sort((a, b) => b.data.localeCompare(a.data));
-  const impAtual: number | null = impMeta?.valor_atual ?? impCk[0]?.impressoes_mes ?? null;
-  const impPrev: number | null  = impCk[1]?.impressoes_mes ?? null;
+  const impCk    = ckM.filter((c) => c.impressoes_linkedin != null).sort((a, b) => b.data.localeCompare(a.data));
+  const impAtual: number | null = impMeta?.valor_atual ?? impCk[0]?.impressoes_linkedin ?? null;
+  const impPrev: number | null  = impCk[1]?.impressoes_linkedin ?? null;
   const impDelta = impAtual != null && impPrev != null ? impAtual - impPrev : null;
   const impStatus: GoalStatus   = impAtual != null ? "em_andamento" : "pendente";
+
+  // ── BF% from checkins (corrected column name) ────────────────────────────
+  const bfCk = ckM.filter((c) => c.bf_percentual != null).sort((a, b) => b.data.localeCompare(a.data));
+  const bfAtual: number | null = bfMeta?.valor_atual ?? bfCk[0]?.bf_percentual ?? null;
+  const bfStatus: GoalStatus = bfAtual == null ? "pendente" : bfAtual <= 11 ? "conquistado" : bfAtual <= 15 ? "em_andamento" : "pendente";
+
+  // ── Week-based calculations ──────────────────────────────────────────────
+  const getWeekStart = (): string => {
+    const d = new Date();
+    const day = d.getDay();
+    const diff = day === 0 ? -6 : 1 - day; // back to Monday
+    d.setDate(d.getDate() + diff);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const weekStart = getWeekStart();
+  const todayStr = (): string => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const today = todayStr();
+  // Exclude monthly rows (data ends with -01) for week calcs
+  const weekCk = checkins.filter((c) => c.data >= weekStart && c.data <= today && !c.data.endsWith("-01"));
+
+  const treinosWeek = weekCk.filter((c) => c.treinou === true).length;
+  const postsWeek   = weekCk.filter((c) => c.postou_linkedin === true).length;
+  const inglesWeek  = weekCk.filter((c) => c.praticou_ingles === true).length;
+
+  let weekMealOk = 0, weekMealTotal = 0;
+  for (const c of weekCk) {
+    for (const m of [c.pre_treino_ok, c.cafe_ok, c.almoco_ok, c.lanche_ok, c.janta_ok]) {
+      if (m != null) { weekMealTotal++; if (m) weekMealOk++; }
+    }
+  }
+  const refeicoesPct = weekMealTotal > 0 ? Math.round((weekMealOk / weekMealTotal) * 100) : null;
 
   const findMeta = (area: string, kw: string) =>
     metas.find((m) => m.area?.toLowerCase().replace(/[úü]/g, "u").replace(/[ã]/g, "a") === area && m.titulo?.toLowerCase().includes(kw));
@@ -485,8 +518,32 @@ export default function MetasScreen() {
       ) : (
         <ScrollView contentContainerStyle={sc.scroll} showsVerticalScrollIndicator={false}>
 
+          {/* ROTINA DA SEMANA */}
+          <Text style={[sc.sec, { color: colors.textMuted, marginTop: 0 }]}>ROTINA DA SEMANA</Text>
+          <View style={[sc.weekCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={sc.weekGrid}>
+              <View style={sc.weekItem}>
+                <Text style={[sc.weekVal, { color: colors.tint }]}>{treinosWeek}</Text>
+                <Text style={[sc.weekLbl, { color: colors.textMuted }]}>Treinos</Text>
+              </View>
+              <View style={sc.weekItem}>
+                <Text style={[sc.weekVal, { color: colors.success }]}>{refeicoesPct != null ? `${refeicoesPct}%` : "—"}</Text>
+                <Text style={[sc.weekLbl, { color: colors.textMuted }]}>Refeições</Text>
+              </View>
+              <View style={sc.weekItem}>
+                <Text style={[sc.weekVal, { color: "#0A66C2" }]}>{postsWeek}</Text>
+                <Text style={[sc.weekLbl, { color: colors.textMuted }]}>LinkedIn</Text>
+              </View>
+              <View style={sc.weekItem}>
+                <Text style={[sc.weekVal, { color: "#10B981" }]}>{inglesWeek}</Text>
+                <Text style={[sc.weekLbl, { color: colors.textMuted }]}>Inglês</Text>
+              </View>
+            </View>
+            <Text style={[sc.weekSub, { color: colors.textMuted }]}>dias desta semana (segunda a hoje)</Text>
+          </View>
+
           {/* FINANCEIRO */}
-          <Text style={[sc.sec, { color: colors.textMuted, marginTop: 0 }]}>FINANCEIRO</Text>
+          <Text style={[sc.sec, { color: colors.textMuted }]}>FINANCEIRO</Text>
           <GoalCard
             status={finStatus}
             titulo="Reserva / Dinheiro investido"
@@ -728,4 +785,10 @@ const sc = StyleSheet.create({
   metricRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   delta: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   projetoInput: { borderRadius: 8, borderWidth: 1, padding: 10, fontSize: 13, fontFamily: "Inter_400Regular" },
+  weekCard: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 10, shadowColor: "#000", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4, elevation: 1 },
+  weekGrid: { flexDirection: "row", justifyContent: "space-around" },
+  weekItem: { alignItems: "center", gap: 2 },
+  weekVal: { fontSize: 24, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
+  weekLbl: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  weekSub: { fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center" },
 });

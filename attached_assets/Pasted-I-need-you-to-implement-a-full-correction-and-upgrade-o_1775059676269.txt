@@ -1,0 +1,258 @@
+I need you to implement a full correction and upgrade of the app in one pass. Do not simplify features, do not remove fields, and do not break existing working parts.
+
+IMPORTANT RULES:
+1. Do not remove any monthly metrics.
+2. Do not replace modal editing UX with inline broken inputs.
+3. Do not use title matching for metas updates if stable IDs are already available.
+4. Keep the visual language already established in the app.
+5. Preserve the current Quantitativo card style as the design reference for new quantitative metrics.
+6. Default selected period in BOTH Quantitativo and Qualitativo must be 7d.
+
+-----------------------------------
+BLOCK 1 — FIX INPUT UX FOR DAILY AND MONTHLY CHECK-IN
+-----------------------------------
+
+Current issue:
+When user taps a number or text field, the keyboard opens but the proper editing UX is broken. Previously there was a modal with input + Salvar + Cancelar visible. Restore that.
+
+Implement this for ALL editable text/number fields in both daily and monthly check-in:
+- valor_guardado_mes
+- saldo_total_atual
+- bf_atual
+- livros_total_ano
+- seguidores_linkedin_mes
+- impressoes_mes
+- qual_projeto_avancos
+- any other editable text/number field in check-in
+
+Required UX behavior:
+1. Tapping an editable field opens a bottom modal / bottom sheet
+2. The modal must contain:
+   - title
+   - input
+   - Salvar button
+   - Cancelar button
+3. The modal must never be hidden by the keyboard
+4. Use KeyboardAvoidingView with behavior="padding" on iOS
+5. Save and Cancel buttons must always remain visible above the keyboard
+6. On Save:
+   - persist to Supabase
+   - close modal
+   - update UI immediately
+7. Apply the same UX for numeric keyboard and alphabetic keyboard
+8. Do not leave raw inline inputs without a visible save action
+
+Show me:
+- the component where this modal editor is implemented
+- one example of a field using the fixed flow
+
+-----------------------------------
+BLOCK 2 — CONNECT MONTHLY CHECK-IN TO METAS
+-----------------------------------
+
+Current issue:
+Monthly check-in saves data, but Metas does not reflect those updates.
+
+Fix this integration.
+
+After a successful monthly check-in save, update the related records in Supabase table metas.
+
+Mapping rules:
+1. saldo_total_atual -> update finance meta "Reserva 2026" (valor_atual)
+2. bf_atual -> update body fat meta (valor_atual)
+3. livros_total_ano -> update books meta (valor_atual)
+4. seguidores_linkedin_mes -> update followers meta (valor_atual)
+5. impressoes_mes -> update impressions meta (valor_atual)
+
+Implementation rules:
+- Use direct meta IDs or another stable mapping
+- Do NOT rely on fragile title matching if IDs are already known
+- Update only the necessary field, e.g. valor_atual
+- Refresh the Metas screen immediately after monthly save
+
+Show me:
+- the mapping logic
+- the exact Supabase update queries used
+
+-----------------------------------
+BLOCK 3 — FIX HISTÓRICO INFORMATION ARCHITECTURE
+-----------------------------------
+
+Current issue:
+Quantitative monthly data is incorrectly showing in Qualitativo. We need a clear separation:
+
+QUANTITATIVO = structured metrics and trends
+QUALITATIVO = interpretation and synthesis
+
+Implement this separation.
+
+-----------------------------------
+BLOCK 3.1 — QUANTITATIVO TAB
+-----------------------------------
+
+Keep the current metric-card visual UX as the design reference.
+
+The Quantitativo tab must include:
+A. Existing daily metrics:
+- dias treinados
+- % refeições na dieta
+- % noites com 7h de sono
+- posts no LinkedIn
+- dias lendo livro
+- dias praticando inglês
+
+B. New monthly / advanced metrics for the selected period:
+1. Dinheiro guardado no período
+- sum(valor_guardado_mes)
+
+2. Saldo total
+- show the LAST saldo_total_atual registered inside the selected period
+
+3. BF atual
+- show the LAST bf_atual inside the selected period
+- also show delta vs the FIRST bf_atual in the same selected period
+- example: "17% | -1.5 p.p. no período"
+
+4. Livros
+- show:
+   a) books read during the selected period
+   b) total books read in the year up to the selected period
+- for total in the year, use the LAST livros_total_ano inside the selected period
+
+5. Projetos
+- show all unique project names worked on during the selected period
+- if there are multiple, render a clean list or grouped card
+
+6. LinkedIn seguidores
+- show the LAST seguidores_linkedin_mes registered inside the selected period
+- also show delta vs the FIRST seguidores_linkedin_mes in the selected period
+
+7. LinkedIn impressões
+- show the LAST impressoes_mes registered inside the selected period
+- also show delta vs the FIRST impressoes_mes in the selected period
+
+Important:
+- These LinkedIn metrics belong in Quantitativo
+- Do not put raw LinkedIn numeric entries in Qualitativo
+
+-----------------------------------
+BLOCK 3.2 — DATE FILTERS FOR QUANTITATIVO
+-----------------------------------
+
+Quantitativo filters must be:
+- 7d
+- 30d
+- 3m
+- Ano
+- Personalizado
+
+Default selected filter: 7d
+
+For "Personalizado":
+- open a date range picker modal inspired by the attached UX reference
+- use a clean two-month calendar layout
+- allow selecting start date and end date
+- include visible actions:
+  - Fechar
+  - Selecionar data
+- after selecting, reload all Quantitativo metrics using that custom range
+
+Use the provided UX screenshot only as inspiration, not as an exact copy. Adapt it to the app's dark visual style.
+
+-----------------------------------
+BLOCK 3.3 — QUALITATIVO TAB
+-----------------------------------
+
+Qualitativo should no longer display raw monthly numeric logs like:
+- saldo total
+- BF
+- livros total
+- seguidores
+- impressões
+
+Instead, Qualitativo should display synthesized interpretation for the selected period.
+
+Qualitativo must include:
+1. Energia média no período
+- average energia_trabalho
+
+2. Síntese do mentor IA no período
+- gather all AI mentor messages in the selected range
+- summarize them into 3 to 5 key observations
+
+3. Destaques do período
+- identify patterns such as:
+   - consistência
+   - falhas recorrentes
+   - progresso
+   - alertas
+
+UI rules:
+- use summary cards / grouped insight sections
+- keep it clean and high signal
+- no raw database dump
+
+-----------------------------------
+BLOCK 3.4 — DATE FILTERS FOR QUALITATIVO
+-----------------------------------
+
+Qualitativo must use the same filters as Quantitativo:
+- 7d
+- 30d
+- 3m
+- Ano
+- Personalizado
+
+Default selected filter: 7d
+
+Important:
+- replicate the same filter bar and behavior in Qualitativo
+- both tabs do not need to share the exact same state live, but each one must default to 7d and support the same options
+- custom date selection should use the same date range picker UX pattern
+
+-----------------------------------
+BLOCK 4 — CATEGORY FIX IN MONTHLY CHECK-IN
+-----------------------------------
+
+Ensure monthly check-in categories remain logically organized.
+
+Rules:
+- Fitness monthly section must contain only BF metric
+- Knowledge monthly section must contain books
+- Personal brand monthly section must contain followers and impressions
+- Finance monthly section must contain saved amount and total balance
+- Health monthly section must contain consultation/treatment
+- Projects monthly section must contain worked on project + project notes
+
+Do not misplace books under Fitness.
+
+-----------------------------------
+BLOCK 5 — HISTORY DATA QUERIES
+-----------------------------------
+
+Make sure the data queries are correct and period-aware.
+
+Implement correct period filtering for:
+- daily metrics
+- monthly metrics
+- qualitative summaries
+- AI mentor synthesis
+
+For "latest value in selected period", use the most recent entry inside that range.
+For "delta in selected period", compare:
+- earliest value in range
+vs
+- latest value in range
+
+-----------------------------------
+BLOCK 6 — DELIVERABLES
+-----------------------------------
+
+When done, show me:
+1. which files were changed
+2. the component for the modal editing UX
+3. the monthly check-in -> metas mapping logic
+4. the query logic for Quantitativo metrics
+5. the query logic for Qualitativo insights
+6. the implementation location of the custom date range picker
+7. a short explanation of how the LinkedIn metrics are computed in Quantitativo

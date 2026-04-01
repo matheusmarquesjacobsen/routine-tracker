@@ -1,11 +1,13 @@
 import { Feather } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import * as Haptics from "expo-haptics";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -27,6 +29,15 @@ import { setupNotifications } from "@/lib/notifications";
 type FeatherName = ComponentProps<typeof Feather>["name"];
 type CheckinTab = "Diário" | "Mensal";
 
+// Meta IDs — mirrors metas.tsx
+const META_IDS_MONTHLY = {
+  reserva:      "89c7d004-ebf9-4e11-803d-4559d7c82316",
+  bf:           "d2bfc92c-5bbd-419f-9a7d-96c0a7b268b2",
+  livros:       "b0e2f250-3038-4d0d-b60c-5e7f60fdef51",
+  linkedin_seg: "9d23325a-c3a0-4398-b49b-ccd144dbab83",
+  linkedin_imp: "b3781e11-4381-4862-9efa-14fa50352b89",
+};
+
 function localTodayLabel(): string {
   const d = new Date();
   const weekdays = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -39,7 +50,7 @@ function currentMonthKey(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
-// ── Sub-tab bar (same pattern as Histórico) ──────────────────────────────────
+// ── Sub-tab bar ───────────────────────────────────────────────────────────────
 function SubTabBar({
   tabs, active, onSelect, colors,
 }: {
@@ -68,8 +79,7 @@ const stb = StyleSheet.create({
   label: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });
 
-// ── Shared UI components ──────────────────────────────────────────────────────
-
+// ── Section header ────────────────────────────────────────────────────────────
 function SectionHeader({ label, icon, colors }: { label: string; icon: FeatherName; colors: typeof Colors.light }) {
   return (
     <View style={[sh.header, { borderBottomColor: colors.border }]}>
@@ -86,6 +96,7 @@ const sh = StyleSheet.create({
   label: { fontSize: 12, fontFamily: "Inter_700Bold", letterSpacing: 1.2, textTransform: "uppercase" },
 });
 
+// ── Bool toggle ───────────────────────────────────────────────────────────────
 function BoolToggle({ label, value, onChange, colors }: { label: string; value: boolean | null; onChange: (v: boolean | null) => void; colors: typeof Colors.light }) {
   const checked = value === true;
   return (
@@ -103,6 +114,7 @@ const bt = StyleSheet.create({
   label: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium", lineHeight: 20 },
 });
 
+// ── Collapsible alimentação ───────────────────────────────────────────────────
 function CollapsibleAlimentacao({ form, setField, colors }: { form: ReturnType<typeof useCheckin>["form"]; setField: ReturnType<typeof useCheckin>["setField"]; colors: typeof Colors.light }) {
   const [open, setOpen] = useState(false);
   const meals = [form.pre_treino_ok, form.cafe_ok, form.almoco_ok, form.lanche_ok, form.janta_ok];
@@ -146,6 +158,7 @@ const ca = StyleSheet.create({
   body: { marginHorizontal: 16, borderRadius: 10, marginBottom: 4, overflow: "hidden" },
 });
 
+// ── Energia slider ────────────────────────────────────────────────────────────
 function EnergiaSlider({ value, onChange, colors }: { value: number; onChange: (v: number) => void; colors: typeof Colors.light }) {
   const energyColor = value >= 8 ? colors.success : colors.tint;
   return (
@@ -186,38 +199,198 @@ const sl = StyleSheet.create({
   maxLbl: { fontSize: 11, fontFamily: "Inter_400Regular" },
 });
 
-function TextRow({ label, value, onChange, placeholder, multiline, keyboardType, colors }: {
-  label: string; value: string; onChange: (v: string) => void;
-  placeholder?: string; multiline?: boolean; keyboardType?: "default" | "numeric" | "decimal-pad" | "number-pad";
+// ── Field editor modal (bottom sheet) ─────────────────────────────────────────
+// This is the primary editing UX for ALL text/number fields.
+function FieldEditorModal({
+  visible,
+  title,
+  initialValue,
+  placeholder,
+  keyboardType,
+  multiline,
+  onSave,
+  onCancel,
+  colors,
+}: {
+  visible: boolean;
+  title: string;
+  initialValue: string;
+  placeholder?: string;
+  keyboardType?: "default" | "decimal-pad" | "number-pad";
+  multiline?: boolean;
+  onSave: (val: string) => void;
+  onCancel: () => void;
   colors: typeof Colors.light;
 }) {
+  const [draft, setDraft] = useState(initialValue);
+  const inputRef = useRef<TextInput>(null);
+
+  useEffect(() => {
+    if (visible) {
+      setDraft(initialValue);
+      setTimeout(() => inputRef.current?.focus(), 120);
+    }
+  }, [visible, initialValue]);
+
   return (
-    <View style={tr.container}>
-      <Text style={[tr.label, { color: colors.text }]}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder ?? ""}
-        placeholderTextColor={colors.textMuted}
-        multiline={multiline}
-        keyboardType={keyboardType ?? "default"}
-        style={[tr.input, multiline && tr.multiline, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-        textAlignVertical={multiline ? "top" : "center"}
-      />
-    </View>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onCancel}
+      statusBarTranslucent
+    >
+      <Pressable style={fem.overlay} onPress={onCancel} />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={fem.kav}
+        keyboardVerticalOffset={0}
+      >
+        <View style={[fem.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {/* Handle */}
+          <View style={[fem.handle, { backgroundColor: colors.border }]} />
+
+          <Text style={[fem.title, { color: colors.text }]}>{title}</Text>
+
+          <TextInput
+            ref={inputRef}
+            value={draft}
+            onChangeText={setDraft}
+            placeholder={placeholder ?? ""}
+            placeholderTextColor={colors.textMuted}
+            keyboardType={keyboardType ?? "default"}
+            multiline={multiline}
+            style={[
+              fem.input,
+              multiline && fem.multiline,
+              { color: colors.text, borderColor: colors.border, backgroundColor: colors.background },
+            ]}
+            textAlignVertical={multiline ? "top" : "center"}
+            returnKeyType={multiline ? "default" : "done"}
+            onSubmitEditing={multiline ? undefined : () => onSave(draft)}
+          />
+
+          <View style={fem.actions}>
+            <TouchableOpacity
+              onPress={onCancel}
+              style={[fem.btn, fem.cancelBtn, { borderColor: colors.border }]}
+              activeOpacity={0.7}
+            >
+              <Text style={[fem.btnTxt, { color: colors.textMuted }]}>Cancelar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => onSave(draft)}
+              style={[fem.btn, { backgroundColor: colors.tint }]}
+              activeOpacity={0.7}
+            >
+              <Text style={[fem.btnTxt, { color: "#fff" }]}>Salvar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
-const tr = StyleSheet.create({
-  container: { paddingHorizontal: 16, paddingVertical: 8 },
-  label: { fontSize: 14, fontFamily: "Inter_500Medium", marginBottom: 6 },
-  input: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: "Inter_400Regular" },
-  multiline: { minHeight: 80, lineHeight: 20 },
+const fem = StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)" },
+  kav: { position: "absolute", bottom: 0, left: 0, right: 0 },
+  sheet: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === "ios" ? 40 : 24,
+    paddingTop: 12,
+    gap: 14,
+  },
+  handle: { width: 40, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 4 },
+  title: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  input: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+  },
+  multiline: { minHeight: 100, lineHeight: 22 },
+  actions: { flexDirection: "row", gap: 10 },
+  btn: { flex: 1, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  cancelBtn: { borderWidth: 1, backgroundColor: "transparent" },
+  btnTxt: { fontSize: 15, fontFamily: "Inter_700Bold" },
 });
 
+// ── Tappable field row (opens FieldEditorModal) ───────────────────────────────
+// Used for all text/number fields throughout both daily and monthly check-in.
+function TappableFieldRow({
+  label,
+  displayValue,
+  placeholder,
+  initialValue,
+  keyboardType,
+  multiline,
+  onSave,
+  colors,
+}: {
+  label: string;
+  displayValue: string;
+  placeholder?: string;
+  initialValue: string;
+  keyboardType?: "default" | "decimal-pad" | "number-pad";
+  multiline?: boolean;
+  onSave: (val: string) => void;
+  colors: typeof Colors.light;
+}) {
+  const [modalVisible, setModalVisible] = useState(false);
+  const hasValue = displayValue.length > 0;
+
+  return (
+    <>
+      <TouchableOpacity
+        style={[tfr.row, { borderBottomColor: colors.border }]}
+        onPress={() => setModalVisible(true)}
+        activeOpacity={0.65}
+      >
+        <View style={tfr.left}>
+          <Text style={[tfr.label, { color: colors.text }]}>{label}</Text>
+          <Text
+            style={[tfr.value, { color: hasValue ? colors.text : colors.textMuted }]}
+            numberOfLines={multiline ? 3 : 1}
+          >
+            {hasValue ? displayValue : (placeholder ?? "Toque para preencher")}
+          </Text>
+        </View>
+        <Feather name="edit-2" size={14} color={colors.textMuted} style={{ flexShrink: 0 }} />
+      </TouchableOpacity>
+      <FieldEditorModal
+        visible={modalVisible}
+        title={label}
+        initialValue={initialValue}
+        placeholder={placeholder}
+        keyboardType={keyboardType}
+        multiline={multiline}
+        onSave={(val) => { onSave(val); setModalVisible(false); }}
+        onCancel={() => setModalVisible(false)}
+        colors={colors}
+      />
+    </>
+  );
+}
+const tfr = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 13, gap: 12 },
+  left: { flex: 1, gap: 3 },
+  label: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  value: { fontSize: 15, fontFamily: "Inter_400Regular" },
+});
+
+// ── Divider ───────────────────────────────────────────────────────────────────
 function Divider({ colors }: { colors: typeof Colors.light }) {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginHorizontal: 16 }} />;
 }
 
+// ── Save button ───────────────────────────────────────────────────────────────
 function SaveButton({ onPress, loading, saved, label, colors }: {
   onPress: () => void; loading: boolean; saved: boolean; label: string; colors: typeof Colors.light;
 }) {
@@ -266,6 +439,10 @@ const defaultMonthly = (): MonthlyForm => ({
   impressoes_mes: null,
 });
 
+function fmtNum(n: number | null): string {
+  return n != null ? String(n) : "";
+}
+
 // ── Screen ────────────────────────────────────────────────────────────────────
 export default function CheckinScreen() {
   const colorScheme = useColorScheme();
@@ -285,10 +462,8 @@ export default function CheckinScreen() {
   const setM = <K extends keyof MonthlyForm>(key: K, val: MonthlyForm[K]) =>
     setMonthly((prev) => ({ ...prev, [key]: val }));
 
-  // Load monthly data and schedule notifications
   useEffect(() => {
     setupNotifications().catch(() => {});
-
     const loadMonthly = async () => {
       const key = currentMonthKey();
       const { data } = await supabase.from("checkins").select("*").eq("data", key).maybeSingle();
@@ -342,6 +517,20 @@ export default function CheckinScreen() {
       setMonthlyId(savedId);
     }
 
+    // ── Sync metas.valor_atual from monthly check-in fields ──────────────────
+    const metaSyncs: Array<{ id: string; val: number | null }> = [
+      { id: META_IDS_MONTHLY.reserva,      val: monthly.saldo_total_atual },
+      { id: META_IDS_MONTHLY.bf,           val: monthly.bf_atual },
+      { id: META_IDS_MONTHLY.livros,       val: monthly.livros_total_ano },
+      { id: META_IDS_MONTHLY.linkedin_seg, val: monthly.seguidores_linkedin_mes },
+      { id: META_IDS_MONTHLY.linkedin_imp, val: monthly.impressoes_mes },
+    ];
+    await Promise.all(
+      metaSyncs
+        .filter((u) => u.val != null)
+        .map((u) => supabase.from("metas").update({ valor_atual: u.val }).eq("id", u.id))
+    );
+
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setSavedMonthly(true);
     setIsSavingMonthly(false);
@@ -366,17 +555,12 @@ export default function CheckinScreen() {
       </View>
 
       {/* Sub-tab bar */}
-      <SubTabBar
-        tabs={["Diário", "Mensal"]}
-        active={tab}
-        onSelect={setTab}
-        colors={colors}
-      />
+      <SubTabBar tabs={["Diário", "Mensal"]} active={tab} onSelect={setTab} colors={colors} />
 
-      {/* Scrollable content with keyboard avoidance */}
+      {/* Content */}
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <ScrollView
-          contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 100 }]}
+          contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 120 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -394,12 +578,13 @@ export default function CheckinScreen() {
               <SectionHeader label="Trabalho" icon="briefcase" colors={colors} />
               <EnergiaSlider value={form.energia_trabalho ?? 5} onChange={(v) => setField("energia_trabalho", v)} colors={colors} />
               <Divider colors={colors} />
-              <TextRow
+              <TappableFieldRow
                 label="Principal avanço do dia"
-                value={form.avancos_trabalho ?? ""}
-                onChange={(v) => setField("avancos_trabalho", v || null)}
+                displayValue={form.avancos_trabalho ?? ""}
+                initialValue={form.avancos_trabalho ?? ""}
                 placeholder="O que foi conquistado hoje?"
                 multiline
+                onSave={(v) => setField("avancos_trabalho", v || null)}
                 colors={colors}
               />
 
@@ -418,90 +603,107 @@ export default function CheckinScreen() {
             </>
           ) : (
             <>
+              {/* ── FINANCEIRO ── */}
               <SectionHeader label="Financeiro" icon="dollar-sign" colors={colors} />
-              <TextRow
+              <TappableFieldRow
                 label="Quanto guardou esse mês? (R$)"
-                value={monthly.valor_guardado_mes != null ? String(monthly.valor_guardado_mes) : ""}
-                onChange={(v) => setM("valor_guardado_mes", v ? Number(v) : null)}
-                placeholder="0,00"
+                displayValue={fmtNum(monthly.valor_guardado_mes)}
+                initialValue={fmtNum(monthly.valor_guardado_mes)}
+                placeholder="Ex: 1500"
                 keyboardType="decimal-pad"
+                onSave={(v) => setM("valor_guardado_mes", v ? Number(v.replace(",", ".")) : null)}
                 colors={colors}
               />
               <Divider colors={colors} />
-              <TextRow
+              <TappableFieldRow
                 label="Saldo total atual (R$)"
-                value={monthly.saldo_total_atual != null ? String(monthly.saldo_total_atual) : ""}
-                onChange={(v) => setM("saldo_total_atual", v ? Number(v) : null)}
-                placeholder="0,00"
+                displayValue={fmtNum(monthly.saldo_total_atual)}
+                initialValue={fmtNum(monthly.saldo_total_atual)}
+                placeholder="Ex: 30000"
                 keyboardType="decimal-pad"
+                onSave={(v) => setM("saldo_total_atual", v ? Number(v.replace(",", ".")) : null)}
                 colors={colors}
               />
 
+              {/* ── SAÚDE ── */}
               <SectionHeader label="Saúde" icon="heart" colors={colors} />
               <BoolToggle label="Realizou consulta ou exame?" value={monthly.consulta_realizada} onChange={(v) => setM("consulta_realizada", v)} colors={colors} />
               <Divider colors={colors} />
               <BoolToggle label="Tratamento do estômago em dia?" value={monthly.tratamento_ok} onChange={(v) => setM("tratamento_ok", v)} colors={colors} />
 
+              {/* ── PROJETOS ── */}
               <SectionHeader label="Projetos à Parte" icon="layers" colors={colors} />
               <BoolToggle label="Trabalhou em algum projeto?" value={monthly.trabalhou_projeto} onChange={(v) => setM("trabalhou_projeto", v)} colors={colors} />
               {monthly.trabalhou_projeto === true && (
                 <>
                   <Divider colors={colors} />
-                  <TextRow
+                  <TappableFieldRow
                     label="Qual projeto e o que avançou?"
-                    value={monthly.qual_projeto_avancos ?? ""}
-                    onChange={(v) => setM("qual_projeto_avancos", v || null)}
+                    displayValue={monthly.qual_projeto_avancos ?? ""}
+                    initialValue={monthly.qual_projeto_avancos ?? ""}
                     placeholder="Descreva o projeto e o progresso..."
                     multiline
+                    onSave={(v) => setM("qual_projeto_avancos", v || null)}
                     colors={colors}
                   />
                 </>
               )}
 
+              {/* ── FITNESS ── */}
               <SectionHeader label="Fitness — Métricas do mês" icon="activity" colors={colors} />
-              <TextRow
+              <TappableFieldRow
                 label="% de gordura atual (BF%)"
-                value={monthly.bf_atual != null ? String(monthly.bf_atual) : ""}
-                onChange={(v) => setM("bf_atual", v ? Number(v) : null)}
+                displayValue={fmtNum(monthly.bf_atual)}
+                initialValue={fmtNum(monthly.bf_atual)}
                 placeholder="Ex: 14.5"
                 keyboardType="decimal-pad"
+                onSave={(v) => setM("bf_atual", v ? Number(v.replace(",", ".")) : null)}
                 colors={colors}
               />
 
+              {/* ── CONHECIMENTO ── */}
               <SectionHeader label="Conhecimento — Métricas do mês" icon="book-open" colors={colors} />
-              <TextRow
+              <TappableFieldRow
                 label="Quantos livros você leu até agora no ano?"
-                value={monthly.livros_total_ano != null ? String(monthly.livros_total_ano) : ""}
-                onChange={(v) => setM("livros_total_ano", v ? Number(v) : null)}
-                placeholder="0"
+                displayValue={fmtNum(monthly.livros_total_ano)}
+                initialValue={fmtNum(monthly.livros_total_ano)}
+                placeholder="Ex: 4"
                 keyboardType="number-pad"
+                onSave={(v) => setM("livros_total_ano", v ? Number(v) : null)}
                 colors={colors}
               />
 
+              {/* ── MARCA PESSOAL ── */}
               <SectionHeader label="Marca Pessoal — Métricas do mês" icon="bar-chart-2" colors={colors} />
-              <TextRow
+              <TappableFieldRow
                 label="Seguidores no LinkedIn (total atual)"
-                value={monthly.seguidores_linkedin_mes != null ? String(monthly.seguidores_linkedin_mes) : ""}
-                onChange={(v) => setM("seguidores_linkedin_mes", v ? Number(v) : null)}
+                displayValue={fmtNum(monthly.seguidores_linkedin_mes)}
+                initialValue={fmtNum(monthly.seguidores_linkedin_mes)}
                 placeholder="Ex: 1250"
                 keyboardType="number-pad"
+                onSave={(v) => setM("seguidores_linkedin_mes", v ? Number(v) : null)}
                 colors={colors}
               />
               <Divider colors={colors} />
-              <TextRow
+              <TappableFieldRow
                 label="Impressões mensais no LinkedIn"
-                value={monthly.impressoes_mes != null ? String(monthly.impressoes_mes) : ""}
-                onChange={(v) => setM("impressoes_mes", v ? Number(v) : null)}
+                displayValue={fmtNum(monthly.impressoes_mes)}
+                initialValue={fmtNum(monthly.impressoes_mes)}
                 placeholder="Ex: 4800"
                 keyboardType="number-pad"
+                onSave={(v) => setM("impressoes_mes", v ? Number(v) : null)}
                 colors={colors}
               />
             </>
           )}
         </ScrollView>
+
+        {/* Sticky save button for Mensal */}
         {tab === "Mensal" && (
           <View style={[s.stickyFooter, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: insets.bottom + 8 }]}>
-            {monthlyError != null && <Text style={[s.errText, { color: colors.danger, textAlign: "center", marginBottom: 4 }]}>{monthlyError}</Text>}
+            {monthlyError != null && (
+              <Text style={[s.errText, { color: colors.danger, textAlign: "center", marginBottom: 4 }]}>{monthlyError}</Text>
+            )}
             <SaveButton onPress={handleSaveMonthly} loading={isSavingMonthly} saved={savedMonthly} label="check-in do mês" colors={colors} />
           </View>
         )}

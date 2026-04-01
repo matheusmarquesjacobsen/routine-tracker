@@ -378,7 +378,7 @@ const quantStyles = StyleSheet.create({
 // ── Qualitativo ──────────────────────────────────────────────────────────────
 type FeedEntry = {
   date: string;
-  type: "feedback_ia" | "avanco" | "projeto";
+  type: "feedback_ia" | "avanco" | "projeto" | "mensal";
   content: string;
   id: string;
 };
@@ -390,6 +390,18 @@ function QualitativoTab({ colors }: { colors: typeof Colors.light }) {
   useEffect(() => {
     const load = async () => {
       const fromDate = localDateStr(90);
+      type CheckinFeedRow = {
+        id: string; data: string;
+        avancos_trabalho: string | null;
+        qual_projeto_avancos: string | null;
+        valor_guardado_mes: number | null;
+        saldo_total_atual: number | null;
+        bf_atual: number | null;
+        livros_total_ano: number | null;
+        seguidores_linkedin_mes: number | null;
+        impressoes_mes: number | null;
+      };
+
       const [reflexoesRes, checkinsRes] = await Promise.all([
         supabase
           .from("reflexoes")
@@ -400,13 +412,11 @@ function QualitativoTab({ colors }: { colors: typeof Colors.light }) {
           .limit(50),
         supabase
           .from("checkins")
-          .select("id, data, avancos_trabalho, qual_projeto_avancos")
+          .select("id, data, avancos_trabalho, qual_projeto_avancos, valor_guardado_mes, saldo_total_atual, bf_atual, livros_total_ano, seguidores_linkedin_mes, impressoes_mes")
           .gte("data", fromDate)
           .order("data", { ascending: false })
-          .limit(50),
+          .limit(80),
       ]);
-
-      type CheckinFeedRow = { id: string; data: string; avancos_trabalho: string | null; qual_projeto_avancos: string | null };
 
       const feed: FeedEntry[] = [];
 
@@ -419,11 +429,31 @@ function QualitativoTab({ colors }: { colors: typeof Colors.light }) {
       }
 
       for (const c of (checkinsRes.data ?? []) as CheckinFeedRow[]) {
-        if (c.avancos_trabalho) {
-          feed.push({ id: `a-${c.id}`, date: c.data, type: "avanco", content: c.avancos_trabalho });
-        }
-        if (c.qual_projeto_avancos) {
-          feed.push({ id: `p-${c.id}`, date: c.data, type: "projeto", content: c.qual_projeto_avancos });
+        const isMonthly =
+          c.data.endsWith("-01") &&
+          (c.valor_guardado_mes != null || c.saldo_total_atual != null || c.bf_atual != null ||
+           c.livros_total_ano != null || c.seguidores_linkedin_mes != null || c.impressoes_mes != null ||
+           c.qual_projeto_avancos != null);
+
+        if (isMonthly) {
+          const parts: string[] = [];
+          if (c.valor_guardado_mes != null) parts.push(`💰 Guardado no mês: R$ ${c.valor_guardado_mes.toLocaleString("pt-BR")}`);
+          if (c.saldo_total_atual != null)   parts.push(`🏦 Saldo total: R$ ${c.saldo_total_atual.toLocaleString("pt-BR")}`);
+          if (c.bf_atual != null)            parts.push(`💪 Gordura corporal: ${c.bf_atual}%`);
+          if (c.livros_total_ano != null)     parts.push(`📚 Livros no ano: ${c.livros_total_ano}`);
+          if (c.seguidores_linkedin_mes != null) parts.push(`👥 Seguidores LinkedIn: ${c.seguidores_linkedin_mes.toLocaleString("pt-BR")}`);
+          if (c.impressoes_mes != null)       parts.push(`📊 Impressões LinkedIn: ${c.impressoes_mes.toLocaleString("pt-BR")}`);
+          if (c.qual_projeto_avancos)         parts.push(`🚀 Projeto: ${c.qual_projeto_avancos}`);
+          if (parts.length > 0) {
+            feed.push({ id: `m-${c.id}`, date: c.data, type: "mensal", content: parts.join("\n") });
+          }
+        } else {
+          if (c.avancos_trabalho) {
+            feed.push({ id: `a-${c.id}`, date: c.data, type: "avanco", content: c.avancos_trabalho });
+          }
+          if (c.qual_projeto_avancos) {
+            feed.push({ id: `p-${c.id}`, date: c.data, type: "projeto", content: c.qual_projeto_avancos });
+          }
         }
       }
 
@@ -438,6 +468,7 @@ function QualitativoTab({ colors }: { colors: typeof Colors.light }) {
     feedback_ia: { icon: "cpu", color: colors.tint, label: "Mentor Bússola" },
     avanco: { icon: "briefcase", color: "#10B981", label: "Avanço do dia" },
     projeto: { icon: "layers", color: colors.accent, label: "Projeto" },
+    mensal: { icon: "calendar", color: "#8B5CF6", label: "Check-in mensal" },
   };
 
   if (loading) {

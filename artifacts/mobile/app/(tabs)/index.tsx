@@ -467,7 +467,8 @@ export default function CheckinScreen() {
                 keyboardType="decimal-pad"
                 colors={colors}
               />
-              <Divider colors={colors} />
+
+              <SectionHeader label="Conhecimento — Métricas do mês" icon="book-open" colors={colors} />
               <TextRow
                 label="Quantos livros você leu até agora no ano?"
                 value={monthly.livros_total_ano != null ? String(monthly.livros_total_ano) : ""}
@@ -495,12 +496,15 @@ export default function CheckinScreen() {
                 keyboardType="number-pad"
                 colors={colors}
               />
-
-              <SaveButton onPress={handleSaveMonthly} loading={isSavingMonthly} saved={savedMonthly} label="check-in do mês" colors={colors} />
-              {monthlyError != null && <Text style={[s.errText, { color: colors.danger }]}>{monthlyError}</Text>}
             </>
           )}
         </ScrollView>
+        {tab === "Mensal" && (
+          <View style={[s.stickyFooter, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: insets.bottom + 8 }]}>
+            {monthlyError != null && <Text style={[s.errText, { color: colors.danger, textAlign: "center", marginBottom: 4 }]}>{monthlyError}</Text>}
+            <SaveButton onPress={handleSaveMonthly} loading={isSavingMonthly} saved={savedMonthly} label="check-in do mês" colors={colors} />
+          </View>
+        )}
       </KeyboardAvoidingView>
     </View>
   );
@@ -516,4 +520,5 @@ const s = StyleSheet.create({
   savedText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   scroll: { flexGrow: 1, paddingTop: 8 },
   errText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 8, marginHorizontal: 16 },
+  stickyFooter: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, paddingHorizontal: 16 },
 });

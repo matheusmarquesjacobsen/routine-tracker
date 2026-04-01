@@ -350,18 +350,30 @@ export default function MetasScreen() {
   const inglesConq  = inglesLevel === "C1" || inglesLevel === "C2";
   const inglesStatus: GoalStatus = inglesConq ? "conquistado" : inglesLevel ? "em_andamento" : "pendente";
 
+  type CkMonthly = Checkin & {
+    livros_total_ano?: number | null;
+    seguidores_linkedin_mes?: number | null;
+    impressoes_mes?: number | null;
+  };
+  const ckM = checkins as CkMonthly[];
+
   const livrosMeta  = byId(META_IDS.livros);
-  const livrosAtual = livrosMeta?.valor_atual ?? 0;
+  const livrosCk    = ckM.filter((c) => c.livros_total_ano != null).sort((a, b) => b.data.localeCompare(a.data));
+  const livrosAtual = livrosMeta?.valor_atual ?? livrosCk[0]?.livros_total_ano ?? 0;
   const livrosStatus: GoalStatus = livrosAtual >= 12 ? "conquistado" : livrosAtual >= 3 ? "em_andamento" : "pendente";
 
   const segMeta  = byId(META_IDS.linkedin_seg);
-  const segAtual: number | null = segMeta?.valor_atual ?? null;
-  const segDelta: number | null = null;
+  const segCk    = ckM.filter((c) => c.seguidores_linkedin_mes != null).sort((a, b) => b.data.localeCompare(a.data));
+  const segAtual: number | null = segMeta?.valor_atual ?? segCk[0]?.seguidores_linkedin_mes ?? null;
+  const segPrev: number | null  = segCk[1]?.seguidores_linkedin_mes ?? null;
+  const segDelta = segAtual != null && segPrev != null ? segAtual - segPrev : null;
   const segStatus: GoalStatus   = segAtual != null ? "em_andamento" : "pendente";
 
   const impMeta  = byId(META_IDS.linkedin_imp);
-  const impAtual: number | null = impMeta?.valor_atual ?? null;
-  const impDelta: number | null = null;
+  const impCk    = ckM.filter((c) => c.impressoes_mes != null).sort((a, b) => b.data.localeCompare(a.data));
+  const impAtual: number | null = impMeta?.valor_atual ?? impCk[0]?.impressoes_mes ?? null;
+  const impPrev: number | null  = impCk[1]?.impressoes_mes ?? null;
+  const impDelta = impAtual != null && impPrev != null ? impAtual - impPrev : null;
   const impStatus: GoalStatus   = impAtual != null ? "em_andamento" : "pendente";
 
   const findMeta = (area: string, kw: string) =>

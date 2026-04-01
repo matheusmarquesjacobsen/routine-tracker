@@ -248,6 +248,9 @@ type MonthlyForm = {
   trabalhou_projeto: boolean | null;
   qual_projeto_avancos: string | null;
   bf_atual: number | null;
+  livros_total_ano: number | null;
+  seguidores_linkedin_mes: number | null;
+  impressoes_mes: number | null;
 };
 
 const defaultMonthly = (): MonthlyForm => ({
@@ -258,6 +261,9 @@ const defaultMonthly = (): MonthlyForm => ({
   trabalhou_projeto: null,
   qual_projeto_avancos: null,
   bf_atual: null,
+  livros_total_ano: null,
+  seguidores_linkedin_mes: null,
+  impressoes_mes: null,
 });
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -295,6 +301,9 @@ export default function CheckinScreen() {
           trabalhou_projeto: data.trabalhou_projeto ?? null,
           qual_projeto_avancos: data.qual_projeto_avancos ?? null,
           bf_atual: data.bf_atual ?? null,
+          livros_total_ano: data.livros_total_ano ?? null,
+          seguidores_linkedin_mes: data.seguidores_linkedin_mes ?? null,
+          impressoes_mes: data.impressoes_mes ?? null,
         });
         setMonthlyId(data.id);
         setSavedMonthly(true);
@@ -456,6 +465,34 @@ export default function CheckinScreen() {
                 onChange={(v) => setM("bf_atual", v ? Number(v) : null)}
                 placeholder="Ex: 14.5"
                 keyboardType="decimal-pad"
+                colors={colors}
+              />
+              <Divider colors={colors} />
+              <TextRow
+                label="Quantos livros você leu até agora no ano?"
+                value={monthly.livros_total_ano != null ? String(monthly.livros_total_ano) : ""}
+                onChange={(v) => setM("livros_total_ano", v ? Number(v) : null)}
+                placeholder="0"
+                keyboardType="number-pad"
+                colors={colors}
+              />
+
+              <SectionHeader label="Marca Pessoal — Métricas do mês" icon="bar-chart-2" colors={colors} />
+              <TextRow
+                label="Seguidores no LinkedIn (total atual)"
+                value={monthly.seguidores_linkedin_mes != null ? String(monthly.seguidores_linkedin_mes) : ""}
+                onChange={(v) => setM("seguidores_linkedin_mes", v ? Number(v) : null)}
+                placeholder="Ex: 1250"
+                keyboardType="number-pad"
+                colors={colors}
+              />
+              <Divider colors={colors} />
+              <TextRow
+                label="Impressões mensais no LinkedIn"
+                value={monthly.impressoes_mes != null ? String(monthly.impressoes_mes) : ""}
+                onChange={(v) => setM("impressoes_mes", v ? Number(v) : null)}
+                placeholder="Ex: 4800"
+                keyboardType="number-pad"
                 colors={colors}
               />
 

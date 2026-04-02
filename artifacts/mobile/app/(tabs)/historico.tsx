@@ -641,29 +641,28 @@ function QuantitativoTab({
             </View>
           ) : (
             <>
-              {/* 1. Dinheiro guardado no período (SUM) */}
-              {guardadoRows.length > 0 && (
+              {/* Financeiro — unified financial card */}
+              {(latestSaldo != null || guardadoRows.length > 0) && (
                 <ChartCard
-                  title="Dinheiro guardado no período"
-                  subtitle={guardadoRows.length > 1 ? `Total: R$ ${fmtCurrency(totalGuardado)}` : undefined}
+                  title="Financeiro"
                   colors={colors}
                   onPress={() => router.push("/evolucao-financeira")}
                 >
-                  {guardadoData.length > 1 ? (
-                    <BarChart data={guardadoData} color={colors.success} colors={colors} />
-                  ) : (
-                    <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
-                      R$ {fmtCurrency(totalGuardado)}
+                  {latestSaldo != null && (
+                    <>
+                      <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: colors.textMuted, marginTop: 2 }}>
+                        Saldo atual
+                      </Text>
+                      <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginBottom: 4 }}>
+                        R$ {fmtCurrency(latestSaldo)}
+                      </Text>
+                    </>
+                  )}
+                  {guardadoRows.length > 0 && (
+                    <Text style={{ fontSize: 13, fontFamily: "Inter_500Medium", color: colors.success }}>
+                      Guardado no período: R$ {fmtCurrency(totalGuardado)}
                     </Text>
                   )}
-                </ChartCard>
-              )}
-              {/* 2. Saldo total atual (most recent) */}
-              {latestSaldo != null && (
-                <ChartCard title="Saldo total atual" subtitle="Valor mais recente no período" colors={colors} onPress={() => router.push("/evolucao-financeira")}>
-                  <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
-                    R$ {fmtCurrency(latestSaldo)}
-                  </Text>
                 </ChartCard>
               )}
               {/* 3. BF atual (most recent + delta) */}

@@ -487,43 +487,99 @@ function QuantitativoTab({
     const mFrom = getMonthlyFrom();
     const today = todayStr();
 
+    // ── Debug: log exact date ranges ─────────────────────────────────────────
+    console.log("[Histórico] period:", period);
+    console.log("[Histórico] daily range:", range.from, "→", range.to);
+    console.log("[Histórico] monthly range:", mFrom, "→", today);
+
+    // ── Debug: log exact select used ─────────────────────────────────────────
+    const SELECT_FIELDS = "id, data, valor_guardado_mes, saldo_total_atual, bf_atual, livros_total_ano, seguidores_linkedin_mes, impressoes_mes, qual_projeto_avancos, trabalhou_projeto";
+    console.log("[Histórico] monthly select:", SELECT_FIELDS);
+    console.log("[Histórico] monthly filters: gte(data,", mFrom, ") lte(data,", today, ") — client-side filter: endsWith('-01')");
+
     const [ckRes, mRes] = await Promise.all([
       supabase.from("checkins").select("*").gte("data", range.from).lte("data", range.to).order("data", { ascending: true }),
+      // NOTE: .like("data","%-01") is intentionally removed — PostgreSQL `date`
+      // columns don't support LIKE without an explicit text cast; PostgREST
+      // silently returns 0 rows. We fetch the full range and filter client-side.
       supabase
         .from("checkins")
-        .select("id, data, valor_guardado_mes, saldo_total_atual, bf_atual, livros_total_ano, seguidores_linkedin_mes, impressoes_mes, qual_projeto_avancos, trabalhou_projeto")
+        .select(SELECT_FIELDS)
         .gte("data", mFrom)
         .lte("data", today)
-        .like("data", "%-01")
         .order("data", { ascending: true }),
     ]);
 
-    setDaily(calcDailyMetrics((ckRes.data ?? []) as Checkin[]));
     if (mRes.error) { console.warn("[Histórico] monthly query error:", mRes.error.message); }
-    setMonthlyRows((mRes.data ?? []) as MonthlyCheckinRow[]);
+
+    // Client-side filter: keep only month-start records (YYYY-MM-01)
+    const rawMonthly = (mRes.data ?? []) as MonthlyCheckinRow[];
+    const filtered = rawMonthly.filter((r) => r.data.endsWith("-01"));
+
+    // ── Debug: raw rows before mapping ───────────────────────────────────────
+    console.log("[Histórico] raw monthly rows from Supabase:", JSON.stringify(rawMonthly));
+    console.log("[Histórico] monthly rows after endsWith(-01) filter:", JSON.stringify(filtered));
+
+    setDaily(calcDailyMetrics((ckRes.data ?? []) as Checkin[]));
+    setMonthlyRows(filtered);
     setLoading(false);
   }, [period, customRange]);
 
   useFocusEffect(load);
 
-  const guardadoData: ChartPoint[] = monthlyRows.filter((r) => r.valor_guardado_mes != null).map((r) => ({ label: shortMonthLabel(r.data), value: r.valor_guardado_mes! }));
-  const bfData: ChartPoint[] = monthlyRows.filter((r) => r.bf_atual != null).map((r) => ({ label: shortMonthLabel(r.data), value: r.bf_atual! }));
+  // ── 1. Dinheiro guardado no período (SUM) ────────────────────────────────
+  const guardadoRows = monthlyRows.filter((r) => r.valor_guardado_mes != null);
+  const totalGuardado = guardadoRows.reduce((s, r) => s + r.valor_guardado_mes!, 0);
+  const guardadoData: ChartPoint[] = guardadoRows.map((r) => ({ label: shortMonthLabel(r.data), value: r.valor_guardado_mes! }));
+
+  // ── 2. Saldo total atual (most recent non-null) ──────────────────────────
   const latestSaldo = [...monthlyRows].reverse().find((r) => r.saldo_total_atual != null)?.saldo_total_atual ?? null;
+
+  // ── 3. BF atual (most recent + delta earliest→latest) ───────────────────
+  const bfRows = monthlyRows.filter((r) => r.bf_atual != null);
+  const latestBf = bfRows.length > 0 ? bfRows[bfRows.length - 1].bf_atual! : null;
+  const deltaBf = bfRows.length >= 2 ? bfRows[bfRows.length - 1].bf_atual! - bfRows[0].bf_atual! : null;
+  const bfData: ChartPoint[] = bfRows.map((r) => ({ label: shortMonthLabel(r.data), value: r.bf_atual! }));
+
+  // ── 4. Livros (latest livros_total_ano in period) ────────────────────────
   const livrosRows = monthlyRows.filter((r) => r.livros_total_ano != null);
-  const livrosData: ChartPoint[] = livrosRows.map((r, i) => ({
-    label: shortMonthLabel(r.data),
-    value: i === 0 ? r.livros_total_ano! : Math.max(0, r.livros_total_ano! - livrosRows[i - 1].livros_total_ano!),
-  }));
   const livrosTotalAno = livrosRows.length > 0 ? livrosRows[livrosRows.length - 1].livros_total_ano : null;
+
+  // ── 5. Seguidores LinkedIn (most recent + delta) ─────────────────────────
+  const segRows = monthlyRows.filter((r) => r.seguidores_linkedin_mes != null);
+  const latestSeg = segRows.length > 0 ? segRows[segRows.length - 1].seguidores_linkedin_mes! : null;
+  const deltaSeg = segRows.length >= 2 ? segRows[segRows.length - 1].seguidores_linkedin_mes! - segRows[0].seguidores_linkedin_mes! : null;
+  const segData: ChartPoint[] = segRows.map((r) => ({ label: shortMonthLabel(r.data), value: r.seguidores_linkedin_mes! }));
+
+  // ── 6. Impressões LinkedIn (most recent + delta) ─────────────────────────
+  const impRows = monthlyRows.filter((r) => r.impressoes_mes != null);
+  const latestImp = impRows.length > 0 ? impRows[impRows.length - 1].impressoes_mes! : null;
+  const deltaImp = impRows.length >= 2 ? impRows[impRows.length - 1].impressoes_mes! - impRows[0].impressoes_mes! : null;
+  const impData: ChartPoint[] = impRows.map((r) => ({ label: shortMonthLabel(r.data), value: r.impressoes_mes! }));
+
+  // ── 7. Projetos trabalhados ──────────────────────────────────────────────
   const projetos = monthlyRows
     .filter((r) => r.trabalhou_projeto === true && r.qual_projeto_avancos)
     .map((r) => r.qual_projeto_avancos!.split(/[,.\n]/)[0].trim())
     .filter(Boolean);
   const uniqueProjetos = Array.from(new Set(projetos));
+
   const hasMonthlyData = monthlyRows.some((r) =>
     r.valor_guardado_mes != null || r.saldo_total_atual != null || r.bf_atual != null ||
     r.livros_total_ano != null || r.seguidores_linkedin_mes != null || r.impressoes_mes != null
   ) || uniqueProjetos.length > 0;
+
+  // ── Debug: mapped metrics object ─────────────────────────────────────────
+  console.log("[Histórico] mapped monthly metrics:", JSON.stringify({
+    monthlyRowCount: monthlyRows.length,
+    totalGuardado, latestSaldo,
+    latestBf, deltaBf,
+    livrosTotalAno,
+    latestSeg, deltaSeg,
+    latestImp, deltaImp,
+    uniqueProjetos,
+    hasMonthlyData,
+  }));
 
   return (
     <ScrollView contentContainerStyle={qtSt.scroll} showsVerticalScrollIndicator={false}>
@@ -562,11 +618,23 @@ function QuantitativoTab({
             </View>
           ) : (
             <>
-              {guardadoData.length > 0 && (
-                <ChartCard title="Guardado por mês (R$)" colors={colors}>
-                  <BarChart data={guardadoData} color={colors.success} colors={colors} />
+              {/* 1. Dinheiro guardado no período (SUM) */}
+              {guardadoRows.length > 0 && (
+                <ChartCard
+                  title="Dinheiro guardado no período"
+                  subtitle={guardadoRows.length > 1 ? `Total: R$ ${fmtCurrency(totalGuardado)}` : undefined}
+                  colors={colors}
+                >
+                  {guardadoData.length > 1 ? (
+                    <BarChart data={guardadoData} color={colors.success} colors={colors} />
+                  ) : (
+                    <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
+                      R$ {fmtCurrency(totalGuardado)}
+                    </Text>
+                  )}
                 </ChartCard>
               )}
+              {/* 2. Saldo total atual (most recent) */}
               {latestSaldo != null && (
                 <ChartCard title="Saldo total atual" subtitle="Valor mais recente no período" colors={colors}>
                   <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
@@ -574,30 +642,63 @@ function QuantitativoTab({
                   </Text>
                 </ChartCard>
               )}
-              {bfData.length > 0 && (
+              {/* 3. BF atual (most recent + delta) */}
+              {latestBf != null && (
                 <ChartCard
                   title="Gordura corporal (BF%)"
-                  subtitle={bfData.length > 1 ? `Evolução: ${bfData[0].value}% → ${bfData[bfData.length - 1].value}%` : undefined}
+                  subtitle={deltaBf != null ? `Variação no período: ${deltaBf > 0 ? "+" : ""}${deltaBf.toFixed(1)}%` : undefined}
                   colors={colors}
                 >
-                  <LineChart data={bfData} color="#EF4444" colors={colors} />
-                </ChartCard>
-              )}
-              {livrosRows.length > 0 && (
-                <ChartCard
-                  title="Livros lidos no ano"
-                  subtitle={livrosTotalAno != null ? `Total acumulado: ${livrosTotalAno} livro${livrosTotalAno !== 1 ? "s" : ""}` : undefined}
-                  colors={colors}
-                >
-                  {livrosData.length > 1 ? (
-                    <BarChart data={livrosData} color={colors.accent} colors={colors} />
+                  {bfData.length > 1 ? (
+                    <LineChart data={bfData} color="#EF4444" colors={colors} />
                   ) : (
                     <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
-                      {livrosTotalAno} livro{livrosTotalAno !== 1 ? "s" : ""}
+                      {latestBf}%
                     </Text>
                   )}
                 </ChartCard>
               )}
+              {/* 4. Livros (latest livros_total_ano) */}
+              {livrosTotalAno != null && (
+                <ChartCard title="Livros lidos no ano" subtitle={`Total acumulado: ${livrosTotalAno} livro${livrosTotalAno !== 1 ? "s" : ""}`} colors={colors}>
+                  <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
+                    {livrosTotalAno} livro{livrosTotalAno !== 1 ? "s" : ""}
+                  </Text>
+                </ChartCard>
+              )}
+              {/* 5. Seguidores LinkedIn (most recent + delta) */}
+              {latestSeg != null && (
+                <ChartCard
+                  title="Seguidores LinkedIn"
+                  subtitle={deltaSeg != null ? `Variação no período: ${deltaSeg > 0 ? "+" : ""}${deltaSeg}` : undefined}
+                  colors={colors}
+                >
+                  {segData.length > 1 ? (
+                    <LineChart data={segData} color="#0A66C2" colors={colors} />
+                  ) : (
+                    <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
+                      {latestSeg.toLocaleString("pt-BR")}
+                    </Text>
+                  )}
+                </ChartCard>
+              )}
+              {/* 6. Impressões LinkedIn (most recent + delta) */}
+              {latestImp != null && (
+                <ChartCard
+                  title="Impressões LinkedIn"
+                  subtitle={deltaImp != null ? `Variação no período: ${deltaImp > 0 ? "+" : ""}${deltaImp.toLocaleString("pt-BR")}` : undefined}
+                  colors={colors}
+                >
+                  {impData.length > 1 ? (
+                    <LineChart data={impData} color="#0A66C2" colors={colors} />
+                  ) : (
+                    <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
+                      {latestImp.toLocaleString("pt-BR")}
+                    </Text>
+                  )}
+                </ChartCard>
+              )}
+              {/* 7. Projetos trabalhados */}
               {uniqueProjetos.length > 0 && (
                 <ChartCard
                   title="Projetos trabalhados"

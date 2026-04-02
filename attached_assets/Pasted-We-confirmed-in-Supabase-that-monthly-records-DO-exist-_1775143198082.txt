@@ -1,0 +1,82 @@
+We confirmed in Supabase that monthly records DO exist in checkins.
+
+Example real row already saved:
+- data = 2026-04-01
+- valor_guardado_mes = 2700
+- saldo_total_atual = 28000
+- bf_atual = 16
+- livros_total_ano = 2
+- seguidores_linkedin_mes = 4250
+- impressoes_mes = 16001
+- trabalhou_projeto = true
+- qual_projeto_avancos = "Fala Eleitor"
+
+So the problem is NOT Supabase. The bug is in Histórico > Quantitativo monthly section.
+
+Fix ONLY the monthly metrics rendering and data flow in Histórico Quantitativo.
+
+Do NOT change daily metrics.
+Do NOT change UI design.
+Do NOT change layout.
+Do NOT touch Check-in.
+Do NOT touch Metas.
+Do NOT refactor unrelated code.
+
+The monthly section must render data from checkins for the selected period.
+
+Use EXACTLY these fields:
+- data
+- valor_guardado_mes
+- saldo_total_atual
+- bf_atual
+- livros_total_ano
+- seguidores_linkedin_mes
+- impressoes_mes
+- trabalhou_projeto
+- qual_projeto_avancos
+
+Implement EXACTLY these monthly metrics:
+
+1. Dinheiro guardado no período
+- SUM(valor_guardado_mes)
+
+2. Saldo total atual
+- MOST RECENT non-null saldo_total_atual in selected period
+
+3. BF atual
+- MOST RECENT non-null bf_atual in selected period
+- delta = latest bf_atual - earliest non-null bf_atual in selected period
+
+4. Livros
+- show latest livros_total_ano in selected period
+
+5. Seguidores LinkedIn
+- MOST RECENT non-null seguidores_linkedin_mes in selected period
+- delta = latest - earliest in selected period
+
+6. Impressões LinkedIn
+- MOST RECENT non-null impressoes_mes in selected period
+- delta = latest - earliest in selected period
+
+7. Projetos trabalhados no período
+- list unique non-empty qual_projeto_avancos where trabalhou_projeto = true in selected period
+
+Important debugging requirements:
+1. Print the exact selected date range used by the current filter
+2. Print the exact Supabase query/select used for monthly metrics
+3. Print the raw monthly rows returned from Supabase before mapping
+4. Print the mapped monthly metrics object before rendering
+
+Most likely issues to verify:
+- the current filter range is excluding 2026-04-01
+- monthly rows are fetched but dropped in mapping
+- monthly section incorrectly decides there is "no data"
+
+Fix the bug so that if rows exist in the selected range, the monthly section renders them.
+
+At the end, show me:
+1. the query
+2. the raw rows
+3. the mapping object
+4. the component/file rendering the monthly section
+5. the exact reason why monthly data was not appearing before

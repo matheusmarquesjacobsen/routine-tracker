@@ -425,7 +425,7 @@ type MonthlyForm = {
   qual_projeto_avancos: string | null;
   bf_atual: number | null;
   livros_total_ano: number | null;
-  seguidores_linkedin: number | null;
+  seguidores_linkedin_mes: number | null;
   impressoes_mes: number | null;
 };
 
@@ -438,7 +438,7 @@ const defaultMonthly = (): MonthlyForm => ({
   qual_projeto_avancos: null,
   bf_atual: null,
   livros_total_ano: null,
-  seguidores_linkedin: null,
+  seguidores_linkedin_mes: null,
   impressoes_mes: null,
 });
 
@@ -480,7 +480,7 @@ export default function CheckinScreen() {
           qual_projeto_avancos: data.qual_projeto_avancos ?? null,
           bf_atual: data.bf_atual ?? null,
           livros_total_ano: data.livros_total_ano ?? null,
-          seguidores_linkedin: data.seguidores_linkedin ?? null,
+          seguidores_linkedin_mes: data.seguidores_linkedin_mes ?? null,
           impressoes_mes: data.impressoes_mes ?? null,
         });
         setMonthlyId(data.id);
@@ -525,7 +525,7 @@ export default function CheckinScreen() {
       { id: META_IDS_MONTHLY.reserva,      val: monthly.saldo_total_atual },
       { id: META_IDS_MONTHLY.bf,           val: monthly.bf_atual },
       { id: META_IDS_MONTHLY.livros,       val: monthly.livros_total_ano },
-      { id: META_IDS_MONTHLY.linkedin_seg, val: monthly.seguidores_linkedin },
+      { id: META_IDS_MONTHLY.linkedin_seg, val: monthly.seguidores_linkedin_mes },
       { id: META_IDS_MONTHLY.linkedin_imp, val: monthly.impressoes_mes },
     ];
     await Promise.all(
@@ -680,11 +680,11 @@ export default function CheckinScreen() {
               <SectionHeader label="Marca Pessoal — Métricas do mês" icon="bar-chart-2" colors={colors} />
               <TappableFieldRow
                 label="Seguidores no LinkedIn (total atual)"
-                displayValue={fmtNum(monthly.seguidores_linkedin)}
-                initialValue={fmtNum(monthly.seguidores_linkedin)}
+                displayValue={fmtNum(monthly.seguidores_linkedin_mes)}
+                initialValue={fmtNum(monthly.seguidores_linkedin_mes)}
                 placeholder="Ex: 1250"
                 keyboardType="number-pad"
-                onSave={(v) => setM("seguidores_linkedin", v ? Number(v) : null)}
+                onSave={(v) => setM("seguidores_linkedin_mes", v ? Number(v) : null)}
                 colors={colors}
               />
               <Divider colors={colors} />

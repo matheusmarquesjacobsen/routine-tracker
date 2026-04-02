@@ -351,7 +351,7 @@ export default function MetasScreen() {
   type CkMonthly = Checkin & {
     bf_atual?: number | null;
     livros_total_ano?: number | null;
-    seguidores_linkedin?: number | null;
+    seguidores_linkedin_mes?: number | null;
     impressoes_mes?: number | null;
   };
   const ckM = checkins as CkMonthly[];
@@ -362,9 +362,9 @@ export default function MetasScreen() {
   const livrosStatus: GoalStatus = livrosAtual >= 12 ? "conquistado" : livrosAtual >= 3 ? "em_andamento" : "pendente";
 
   const segMeta  = byId(META_IDS.linkedin_seg);
-  const segCk    = ckM.filter((c) => c.seguidores_linkedin != null).sort((a, b) => b.data.localeCompare(a.data));
-  const segAtual: number | null = segMeta?.valor_atual ?? segCk[0]?.seguidores_linkedin ?? null;
-  const segPrev: number | null  = segCk[1]?.seguidores_linkedin ?? null;
+  const segCk    = ckM.filter((c) => c.seguidores_linkedin_mes != null).sort((a, b) => b.data.localeCompare(a.data));
+  const segAtual: number | null = segMeta?.valor_atual ?? segCk[0]?.seguidores_linkedin_mes ?? null;
+  const segPrev: number | null  = segCk[1]?.seguidores_linkedin_mes ?? null;
   const segDelta = segAtual != null && segPrev != null ? segAtual - segPrev : null;
   const segStatus: GoalStatus   = segAtual != null ? "em_andamento" : "pendente";
 

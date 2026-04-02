@@ -355,12 +355,14 @@ function TappableFieldRow({
       >
         <View style={tfr.left}>
           <Text style={[tfr.label, { color: colors.text }]}>{label}</Text>
-          <Text
-            style={[tfr.value, { color: hasValue ? colors.text : colors.textMuted }]}
-            numberOfLines={multiline ? 3 : 1}
-          >
-            {hasValue ? displayValue : (placeholder ?? "Toque para preencher")}
-          </Text>
+          <View style={[tfr.valueBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text
+              style={[tfr.value, { color: hasValue ? colors.text : colors.textMuted }]}
+              numberOfLines={multiline ? 3 : 1}
+            >
+              {hasValue ? displayValue : (placeholder ?? "Toque para preencher")}
+            </Text>
+          </View>
         </View>
         <Feather name="edit-2" size={14} color={colors.textMuted} style={{ flexShrink: 0 }} />
       </TouchableOpacity>
@@ -380,8 +382,9 @@ function TappableFieldRow({
 }
 const tfr = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 13, gap: 12 },
-  left: { flex: 1, gap: 3 },
+  left: { flex: 1, gap: 4 },
   label: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  valueBox: { borderRadius: 8, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 8 },
   value: { fontSize: 15, fontFamily: "Inter_400Regular" },
 });
 

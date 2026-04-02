@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -313,14 +313,29 @@ const slSt = StyleSheet.create({
 });
 
 // ── Chart card ────────────────────────────────────────────────────────────────
-function ChartCard({ title, subtitle, children, colors }: {
-  title: string; subtitle?: string; children: React.ReactNode; colors: typeof Colors.light;
+function ChartCard({ title, subtitle, children, colors, onPress }: {
+  title: string; subtitle?: string; children: React.ReactNode; colors: typeof Colors.light; onPress?: () => void;
 }) {
-  return (
-    <View style={[chartSt.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Text style={[chartSt.title, { color: colors.text }]}>{title}</Text>
+  const inner = (
+    <>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={[chartSt.title, { color: colors.text, flex: 1 }]}>{title}</Text>
+        {onPress ? <Feather name="chevron-right" size={16} color={colors.textMuted} /> : null}
+      </View>
       {subtitle ? <Text style={[chartSt.sub, { color: colors.textMuted }]}>{subtitle}</Text> : null}
       {children}
+    </>
+  );
+  if (onPress) {
+    return (
+      <TouchableOpacity activeOpacity={0.75} onPress={onPress} style={[chartSt.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {inner}
+      </TouchableOpacity>
+    );
+  }
+  return (
+    <View style={[chartSt.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      {inner}
     </View>
   );
 }
@@ -467,6 +482,7 @@ function QuantitativoTab({
 }: {
   period: Period; customRange: DateRange; colors: typeof Colors.light;
 }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [daily, setDaily] = useState<DailyMetrics | null>(null);
   const [monthlyRows, setMonthlyRows] = useState<MonthlyCheckinRow[]>([]);
@@ -631,6 +647,7 @@ function QuantitativoTab({
                   title="Dinheiro guardado no período"
                   subtitle={guardadoRows.length > 1 ? `Total: R$ ${fmtCurrency(totalGuardado)}` : undefined}
                   colors={colors}
+                  onPress={() => router.push("/evolucao-financeira")}
                 >
                   {guardadoData.length > 1 ? (
                     <BarChart data={guardadoData} color={colors.success} colors={colors} />
@@ -643,7 +660,7 @@ function QuantitativoTab({
               )}
               {/* 2. Saldo total atual (most recent) */}
               {latestSaldo != null && (
-                <ChartCard title="Saldo total atual" subtitle="Valor mais recente no período" colors={colors}>
+                <ChartCard title="Saldo total atual" subtitle="Valor mais recente no período" colors={colors} onPress={() => router.push("/evolucao-financeira")}>
                   <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
                     R$ {fmtCurrency(latestSaldo)}
                   </Text>

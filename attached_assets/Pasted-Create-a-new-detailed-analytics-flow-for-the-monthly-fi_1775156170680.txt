@@ -1,0 +1,201 @@
+Create a new detailed analytics flow for the monthly financial metrics in Histórico.
+
+IMPORTANT:
+- Do NOT modify the current Check-in screen
+- Do NOT modify the current Metas screen
+- Do NOT change the existing visual design of the Histórico summary screen unless required to make the card tappable
+- Do NOT refactor unrelated code
+- Build this as a new detail view for the financial metric only
+
+GOAL:
+When the user taps the monthly financial card in Histórico > Quantitativo, open a dedicated detail screen called:
+
+"Evolução financeira"
+
+This detail screen must be robust and focused on MONTHLY data only.
+
+================================
+1. ENTRY POINT
+================================
+
+In Histórico > Quantitativo, make the financial monthly metric card tappable.
+
+The tappable card should be the one representing financial monthly data:
+- dinheiro guardado no período
+or
+- saldo total atual
+
+If there are currently two separate cards, either one can open the same detail screen.
+
+Do not redesign the whole Histórico screen.
+Only add the tap behavior needed to open the new detail screen.
+
+================================
+2. NEW DETAIL SCREEN
+================================
+
+Create a new screen/page called:
+
+"Evolução financeira"
+
+This screen should contain:
+
+A. Header
+- title: Evolução financeira
+
+B. Period filter at the top
+Options:
+- 3m
+- 6m
+- 12m
+- Ano
+- Personalizado
+
+Default: 6m
+
+For "Personalizado", reuse the same date-range picker pattern already used or planned in Histórico.
+Do not create a brand new visual language if there is already one established.
+
+================================
+3. DATA SOURCE
+================================
+
+Use ONLY the checkins table and these existing monthly fields:
+
+- data
+- valor_guardado_mes
+- saldo_total_atual
+
+Treat these as MONTHLY snapshots / monthly records.
+
+Group and render data by month.
+
+================================
+4. TOP SUMMARY CARDS
+================================
+
+At the top of the detail screen, show 4 summary cards:
+
+1. Saldo atual
+- most recent non-null saldo_total_atual in selected period
+
+2. Guardado no período
+- sum(valor_guardado_mes) in selected period
+
+3. Variação no período
+- latest saldo_total_atual minus earliest saldo_total_atual in selected period
+- if only one monthly record exists, show zero or a neutral message
+
+4. Média mensal guardada
+- average of valor_guardado_mes across monthly records in selected period
+
+Keep the visual style consistent with the app.
+
+================================
+5. MAIN CHARTS
+================================
+
+Because this is MONTHLY data, use BAR CHARTS only.
+
+Create 2 bar charts:
+
+Chart 1:
+Title: "Saldo total por mês"
+- X axis: month labels
+- Y axis: saldo_total_atual
+- one bar per month
+
+Chart 2:
+Title: "Quanto guardei por mês"
+- X axis: month labels
+- Y axis: valor_guardado_mes
+- one bar per month
+
+Do NOT use line charts.
+
+Important:
+- if there is only one month of data, still render the chart correctly
+- use the app’s existing visual style
+- keep the chart readable on mobile
+- do not use subplots in one combined chart, keep them separate sections
+
+================================
+6. MONTHLY HISTORY TABLE / LIST
+================================
+
+Below the charts, render a monthly history section.
+
+For each month in the selected period, show:
+- month name
+- valor_guardado_mes
+- saldo_total_atual
+
+Example structure:
+Abril 2026
+- Guardado: R$ 2.700
+- Saldo final: R$ 28.000
+
+Use a clean card/list style, mobile-friendly.
+
+================================
+7. SIMPLE INSIGHT BLOCK
+================================
+
+At the bottom, add a lightweight insight section called:
+
+"Leitura do período"
+
+This should be rule-based for now, not AI-based.
+
+Examples of insights:
+- "Você guardou R$ X no período selecionado."
+- "Seu saldo total variou R$ Y no período."
+- "Sua média mensal de aporte foi R$ Z."
+- "Seu melhor mês de aporte foi Mês X."
+
+Use only deterministic calculations from the selected data.
+
+Do NOT integrate OpenAI here yet.
+
+================================
+8. DATE FILTER LOGIC
+================================
+
+The selected period filter must control:
+- summary cards
+- both bar charts
+- history list
+- insight block
+
+Use the selected date range consistently across the entire screen.
+
+If there are no monthly records in the selected period:
+- show a proper empty state
+- do not crash
+- do not show fake values
+
+================================
+9. IMPLEMENTATION CONSTRAINTS
+================================
+
+- Do NOT alter the existing daily metrics logic
+- Do NOT touch monthly metrics for BF, LinkedIn, books, or projects yet
+- This task is ONLY for financial detail analytics
+- Keep the current Histórico summary screen intact except for adding navigation/tap into the financial detail screen
+- Reuse existing utilities if they already exist, but do not do broad refactors
+
+================================
+10. OUTPUT
+================================
+
+When done, show me:
+1. which file renders the new "Evolução financeira" screen
+2. which card in Histórico now opens this screen
+3. the query / data loading logic used
+4. the monthly grouping logic
+5. the calculations used for:
+   - saldo atual
+   - guardado no período
+   - variação no período
+   - média mensal guardada
+6. confirmation that both charts are BAR CHARTS, not line charts

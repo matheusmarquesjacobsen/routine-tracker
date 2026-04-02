@@ -215,7 +215,7 @@ function PeriodSelector({
               style={[pillSt.pill, { backgroundColor: active ? colors.tint : colors.surface, borderColor: active ? colors.tint : colors.border }]}
             >
               <Text style={[pillSt.label, { color: active ? "#fff" : colors.textMuted }]}>
-                {p === "Personalizado" ? "Custom" : p}
+                {p === "Personalizado" ? "Personalizado" : p}
               </Text>
             </TouchableOpacity>
           );

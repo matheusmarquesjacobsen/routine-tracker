@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
+import { useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -498,11 +499,12 @@ function QuantitativoTab({
     ]);
 
     setDaily(calcDailyMetrics((ckRes.data ?? []) as Checkin[]));
+    if (mRes.error) { console.warn("[Histórico] monthly query error:", mRes.error.message); }
     setMonthlyRows((mRes.data ?? []) as MonthlyCheckinRow[]);
     setLoading(false);
   }, [period, customRange]);
 
-  useEffect(() => { load(); }, [load]);
+  useFocusEffect(load);
 
   const guardadoData: ChartPoint[] = monthlyRows.filter((r) => r.valor_guardado_mes != null).map((r) => ({ label: shortMonthLabel(r.data), value: r.valor_guardado_mes! }));
   const bfData: ChartPoint[] = monthlyRows.filter((r) => r.bf_atual != null).map((r) => ({ label: shortMonthLabel(r.data), value: r.bf_atual! }));
@@ -519,7 +521,8 @@ function QuantitativoTab({
     .filter(Boolean);
   const uniqueProjetos = Array.from(new Set(projetos));
   const hasMonthlyData = monthlyRows.some((r) =>
-    r.valor_guardado_mes != null || r.bf_atual != null || r.saldo_total_atual != null || r.livros_total_ano != null
+    r.valor_guardado_mes != null || r.saldo_total_atual != null || r.bf_atual != null ||
+    r.livros_total_ano != null || r.seguidores_linkedin_mes != null || r.impressoes_mes != null
   ) || uniqueProjetos.length > 0;
 
   return (

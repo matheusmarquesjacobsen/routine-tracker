@@ -426,7 +426,7 @@ type MonthlyForm = {
   bf_atual: number | null;
   livros_total_ano: number | null;
   seguidores_linkedin: number | null;
-  impressoes_linkedin: number | null;
+  impressoes_mes: number | null;
 };
 
 const defaultMonthly = (): MonthlyForm => ({
@@ -439,7 +439,7 @@ const defaultMonthly = (): MonthlyForm => ({
   bf_atual: null,
   livros_total_ano: null,
   seguidores_linkedin: null,
-  impressoes_linkedin: null,
+  impressoes_mes: null,
 });
 
 function fmtNum(n: number | null): string {
@@ -481,7 +481,7 @@ export default function CheckinScreen() {
           bf_atual: data.bf_atual ?? null,
           livros_total_ano: data.livros_total_ano ?? null,
           seguidores_linkedin: data.seguidores_linkedin ?? null,
-          impressoes_linkedin: data.impressoes_linkedin ?? null,
+          impressoes_mes: data.impressoes_mes ?? null,
         });
         setMonthlyId(data.id);
         setSavedMonthly(true);
@@ -526,7 +526,7 @@ export default function CheckinScreen() {
       { id: META_IDS_MONTHLY.bf,           val: monthly.bf_atual },
       { id: META_IDS_MONTHLY.livros,       val: monthly.livros_total_ano },
       { id: META_IDS_MONTHLY.linkedin_seg, val: monthly.seguidores_linkedin },
-      { id: META_IDS_MONTHLY.linkedin_imp, val: monthly.impressoes_linkedin },
+      { id: META_IDS_MONTHLY.linkedin_imp, val: monthly.impressoes_mes },
     ];
     await Promise.all(
       metaSyncs
@@ -690,11 +690,11 @@ export default function CheckinScreen() {
               <Divider colors={colors} />
               <TappableFieldRow
                 label="Impressões mensais no LinkedIn"
-                displayValue={fmtNum(monthly.impressoes_linkedin)}
-                initialValue={fmtNum(monthly.impressoes_linkedin)}
+                displayValue={fmtNum(monthly.impressoes_mes)}
+                initialValue={fmtNum(monthly.impressoes_mes)}
                 placeholder="Ex: 4800"
                 keyboardType="number-pad"
-                onSave={(v) => setM("impressoes_linkedin", v ? Number(v) : null)}
+                onSave={(v) => setM("impressoes_mes", v ? Number(v) : null)}
                 colors={colors}
               />
 

@@ -352,7 +352,7 @@ export default function MetasScreen() {
     bf_atual?: number | null;
     livros_total_ano?: number | null;
     seguidores_linkedin?: number | null;
-    impressoes_linkedin?: number | null;
+    impressoes_mes?: number | null;
   };
   const ckM = checkins as CkMonthly[];
 
@@ -369,9 +369,9 @@ export default function MetasScreen() {
   const segStatus: GoalStatus   = segAtual != null ? "em_andamento" : "pendente";
 
   const impMeta  = byId(META_IDS.linkedin_imp);
-  const impCk    = ckM.filter((c) => c.impressoes_linkedin != null).sort((a, b) => b.data.localeCompare(a.data));
-  const impAtual: number | null = impMeta?.valor_atual ?? impCk[0]?.impressoes_linkedin ?? null;
-  const impPrev: number | null  = impCk[1]?.impressoes_linkedin ?? null;
+  const impCk    = ckM.filter((c) => c.impressoes_mes != null).sort((a, b) => b.data.localeCompare(a.data));
+  const impAtual: number | null = impMeta?.valor_atual ?? impCk[0]?.impressoes_mes ?? null;
+  const impPrev: number | null  = impCk[1]?.impressoes_mes ?? null;
   const impDelta = impAtual != null && impPrev != null ? impAtual - impPrev : null;
   const impStatus: GoalStatus   = impAtual != null ? "em_andamento" : "pendente";
 

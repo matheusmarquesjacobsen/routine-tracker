@@ -263,7 +263,7 @@ function PeriodSelector({
 }
 const pillSt = StyleSheet.create({
   row: { flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, flexWrap: "nowrap" },
-  pill: { width: 56, height: 32, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  pill: { height: 32, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   label: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
   customRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingBottom: 8, paddingTop: 4 },
   dateChip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, borderWidth: 1 },

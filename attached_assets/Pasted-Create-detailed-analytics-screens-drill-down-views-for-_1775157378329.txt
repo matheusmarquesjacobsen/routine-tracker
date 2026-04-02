@@ -1,0 +1,135 @@
+Create detailed analytics screens (drill-down views) for the following monthly metrics in Histórico > Quantitativo:
+
+- Gordura corporal (BF)
+- Livros lidos no ano
+- LinkedIn
+
+IMPORTANT:
+- Follow EXACTLY the same structure and UX pattern already used in "Evolução financeira"
+- Do NOT change the existing Histórico summary screen except to add navigation
+- Do NOT change Check-in or Metas
+- Do NOT refactor unrelated code
+
+================================
+1. NAVIGATION
+================================
+
+Make the following cards tappable:
+
+- "Gordura corporal (BF%)" → opens "Evolução corporal"
+- "Livros lidos no ano" → opens "Evolução de leitura"
+- "LinkedIn" → opens "Evolução LinkedIn"
+
+================================
+2. DATA SOURCE (Supabase fields)
+================================
+
+Use only existing fields:
+
+BF:
+- bf_atual
+
+Livros:
+- livros_total_ano
+
+LinkedIn:
+- seguidores_linkedin_mes
+- impressoes_mes
+
+Also use:
+- data
+
+Group everything by MONTH.
+
+================================
+3. SCREEN STRUCTURE (SAME FOR ALL)
+================================
+
+Each screen must have:
+
+A. Header
+B. Period filter (3m, 6m, 12m, Ano, Personalizado)
+C. Summary cards
+D. Bar chart(s)
+E. Monthly history list
+F. Insight block
+
+================================
+4. BF SCREEN ("Evolução corporal")
+================================
+
+Summary:
+- BF atual → latest bf_atual
+- Variação no período → latest - earliest bf_atual
+- Melhor BF no período → min(bf_atual)
+
+Chart:
+- Bar chart: BF por mês
+
+History:
+- Month + BF
+
+Insight:
+- "Você reduziu/aumentou X p.p. no período"
+- "Seu melhor resultado foi X%"
+
+================================
+5. LIVROS SCREEN ("Evolução de leitura")
+================================
+
+Summary:
+- Total atual → latest livros_total_ano
+- Livros lidos no período → latest - earliest
+- Média mensal → crescimento médio
+
+Chart:
+- Bar chart: livros_total_ano por mês
+
+History:
+- Month + total acumulado
+
+Insight:
+- "Você leu X livros no período"
+- "Seu total no ano é X livros"
+
+================================
+6. LINKEDIN SCREEN ("Evolução LinkedIn")
+================================
+
+Summary:
+- Seguidores atuais → latest seguidores_linkedin_mes
+- Crescimento no período → delta seguidores
+- Impressões atuais → latest impressoes_mes
+
+Charts:
+- Bar chart 1: seguidores por mês
+- Bar chart 2: impressões por mês
+
+History:
+- Month + seguidores + impressões
+
+Insight:
+- "Você ganhou X seguidores no período"
+- "Seu alcance foi X impressões"
+
+================================
+7. RULES
+================================
+
+- Use BAR CHARTS only
+- No line charts
+- Handle single-month data correctly
+- Show empty state if no data
+- Keep mobile-friendly layout
+- Reuse styles from financial screen
+
+================================
+8. OUTPUT
+================================
+
+Show me:
+1. which files were created for each screen
+2. navigation logic from Histórico
+3. queries used
+4. grouping logic
+5. calculations per metric

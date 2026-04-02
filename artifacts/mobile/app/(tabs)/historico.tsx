@@ -671,6 +671,7 @@ function QuantitativoTab({
                   title="Gordura corporal (BF%)"
                   subtitle={deltaBf != null ? `Variação no período: ${deltaBf > 0 ? "+" : ""}${deltaBf.toFixed(1)}%` : undefined}
                   colors={colors}
+                  onPress={() => router.push("/evolucao-corporal")}
                 >
                   {bfData.length > 1 ? (
                     <LineChart data={bfData} color="#EF4444" colors={colors} />
@@ -683,17 +684,18 @@ function QuantitativoTab({
               )}
               {/* 4. Livros (latest livros_total_ano) */}
               {livrosTotalAno != null && (
-                <ChartCard title="Livros lidos no ano" subtitle={`Total acumulado: ${livrosTotalAno} livro${livrosTotalAno !== 1 ? "s" : ""}`} colors={colors}>
+                <ChartCard title="Livros lidos no ano" subtitle={`Total acumulado: ${livrosTotalAno} livro${livrosTotalAno !== 1 ? "s" : ""}`} colors={colors} onPress={() => router.push("/evolucao-leitura")}>
                   <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
                     {livrosTotalAno} livro{livrosTotalAno !== 1 ? "s" : ""}
                   </Text>
                 </ChartCard>
               )}
-              {/* LinkedIn — unified card; add onPress={() => router.push("/evolucao-linkedin")} when detail screen is built */}
+              {/* LinkedIn — unified card */}
               {(latestSeg != null || latestImp != null) && (
                 <ChartCard
                   title="LinkedIn"
                   colors={colors}
+                  onPress={() => router.push("/evolucao-linkedin")}
                 >
                   {latestSeg != null && (
                     <>

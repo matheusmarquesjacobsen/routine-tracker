@@ -689,34 +689,25 @@ function QuantitativoTab({
                   </Text>
                 </ChartCard>
               )}
-              {/* 5. Seguidores LinkedIn (most recent + delta) */}
-              {latestSeg != null && (
+              {/* LinkedIn — unified card; add onPress={() => router.push("/evolucao-linkedin")} when detail screen is built */}
+              {(latestSeg != null || latestImp != null) && (
                 <ChartCard
-                  title="Seguidores LinkedIn"
-                  subtitle={deltaSeg != null ? `Variação no período: ${deltaSeg > 0 ? "+" : ""}${deltaSeg}` : undefined}
+                  title="LinkedIn"
                   colors={colors}
                 >
-                  {segData.length > 1 ? (
-                    <LineChart data={segData} color="#0A66C2" colors={colors} />
-                  ) : (
-                    <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
-                      {latestSeg.toLocaleString("pt-BR")}
-                    </Text>
+                  {latestSeg != null && (
+                    <>
+                      <Text style={{ fontSize: 11, fontFamily: "Inter_400Regular", color: colors.textMuted, marginTop: 2 }}>
+                        Seguidores atuais
+                      </Text>
+                      <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginBottom: 4 }}>
+                        {latestSeg.toLocaleString("pt-BR")}
+                      </Text>
+                    </>
                   )}
-                </ChartCard>
-              )}
-              {/* 6. Impressões LinkedIn (most recent + delta) */}
-              {latestImp != null && (
-                <ChartCard
-                  title="Impressões LinkedIn"
-                  subtitle={deltaImp != null ? `Variação no período: ${deltaImp > 0 ? "+" : ""}${deltaImp.toLocaleString("pt-BR")}` : undefined}
-                  colors={colors}
-                >
-                  {impData.length > 1 ? (
-                    <LineChart data={impData} color="#0A66C2" colors={colors} />
-                  ) : (
-                    <Text style={{ fontSize: 28, fontFamily: "Inter_700Bold", color: colors.text, marginTop: 4 }}>
-                      {latestImp.toLocaleString("pt-BR")}
+                  {latestImp != null && (
+                    <Text style={{ fontSize: 13, fontFamily: "Inter_500Medium", color: "#0A66C2" }}>
+                      Impressões no período: {latestImp.toLocaleString("pt-BR")}
                     </Text>
                   )}
                 </ChartCard>

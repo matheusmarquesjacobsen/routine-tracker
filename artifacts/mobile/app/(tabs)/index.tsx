@@ -461,6 +461,11 @@ export default function CheckinScreen() {
   const [isSavingMonthly, setIsSavingMonthly] = useState(false);
   const [savedMonthly, setSavedMonthly] = useState(false);
   const [monthlyError, setMonthlyError] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(null), 3000);
+  };
 
   const setM = <K extends keyof MonthlyForm>(key: K, val: MonthlyForm[K]) =>
     setMonthly((prev) => ({ ...prev, [key]: val }));
@@ -494,6 +499,7 @@ export default function CheckinScreen() {
     const result = await save();
     if (result.success) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      showToast("Check-in diário salvo com sucesso");
       fetchLast30DaysCheckins().then((recent) => {
         const checkin = { ...form, id: result.id ?? "", created_at: new Date().toISOString() };
         generateCheckinFeedback(checkin, recent).catch(() => {});
@@ -535,6 +541,7 @@ export default function CheckinScreen() {
     );
 
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    showToast("Check-in mensal salvo com sucesso");
     setSavedMonthly(true);
     setIsSavingMonthly(false);
   };
@@ -709,6 +716,16 @@ export default function CheckinScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* ── Success toast ── */}
+      {toastMsg != null && (
+        <View style={s.toastWrap} pointerEvents="none">
+          <View style={[s.toast, { backgroundColor: colors.success }]}>
+            <Feather name="check-circle" size={16} color="#fff" />
+            <Text style={s.toastTxt}>{toastMsg}</Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -723,4 +740,7 @@ const s = StyleSheet.create({
   savedText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   scroll: { flexGrow: 1, paddingTop: 8 },
   errText: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center", marginTop: 8, marginHorizontal: 16 },
+  toastWrap: { position: "absolute", bottom: 100, left: 0, right: 0, alignItems: "center" },
+  toast: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 8 },
+  toastTxt: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });

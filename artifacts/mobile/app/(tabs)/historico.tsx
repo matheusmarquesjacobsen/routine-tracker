@@ -525,7 +525,12 @@ function QuantitativoTab({
     setLoading(false);
   }, [period, customRange]);
 
-  useFocusEffect(load);
+  // Reload when period/customRange change (screen already focused)
+  useEffect(() => { load(); }, [load]);
+
+  // Reload when the Histórico tab regains focus after navigating away
+  // Wrapped in a sync callback so useFocusEffect doesn't log a Promise warning
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   // ── 1. Dinheiro guardado no período (SUM) ────────────────────────────────
   const guardadoRows = monthlyRows.filter((r) => r.valor_guardado_mes != null);
@@ -558,9 +563,11 @@ function QuantitativoTab({
   const impData: ChartPoint[] = impRows.map((r) => ({ label: shortMonthLabel(r.data), value: r.impressoes_mes! }));
 
   // ── 7. Projetos trabalhados ──────────────────────────────────────────────
+  // Use the full qual_projeto_avancos text — do NOT split on "." or "," since
+  // project names and descriptions naturally contain those characters (e.g. "v1.2").
   const projetos = monthlyRows
-    .filter((r) => r.trabalhou_projeto === true && r.qual_projeto_avancos)
-    .map((r) => r.qual_projeto_avancos!.split(/[,.\n]/)[0].trim())
+    .filter((r) => r.trabalhou_projeto === true && r.qual_projeto_avancos?.trim())
+    .map((r) => r.qual_projeto_avancos!.trim())
     .filter(Boolean);
   const uniqueProjetos = Array.from(new Set(projetos));
 

@@ -421,10 +421,10 @@ type MonthlyCheckinRow = {
   data: string;
   valor_guardado_mes: number | null;
   saldo_total_atual: number | null;
-  bf_percentual: number | null;
+  bf_atual: number | null;
   livros_total_ano: number | null;
-  seguidores_linkedin: number | null;
-  impressoes_linkedin: number | null;
+  seguidores_linkedin_mes: number | null;
+  impressoes_mes: number | null;
   qual_projeto_avancos: string | null;
   trabalhou_projeto: boolean | null;
 };
@@ -490,7 +490,7 @@ function QuantitativoTab({
       supabase.from("checkins").select("*").gte("data", range.from).lte("data", range.to).order("data", { ascending: true }),
       supabase
         .from("checkins")
-        .select("id, data, valor_guardado_mes, saldo_total_atual, bf_percentual, livros_total_ano, seguidores_linkedin, impressoes_linkedin, qual_projeto_avancos, trabalhou_projeto")
+        .select("id, data, valor_guardado_mes, saldo_total_atual, bf_atual, livros_total_ano, seguidores_linkedin_mes, impressoes_mes, qual_projeto_avancos, trabalhou_projeto")
         .gte("data", mFrom)
         .lte("data", today)
         .like("data", "%-01")
@@ -505,7 +505,7 @@ function QuantitativoTab({
   useEffect(() => { load(); }, [load]);
 
   const guardadoData: ChartPoint[] = monthlyRows.filter((r) => r.valor_guardado_mes != null).map((r) => ({ label: shortMonthLabel(r.data), value: r.valor_guardado_mes! }));
-  const bfData: ChartPoint[] = monthlyRows.filter((r) => r.bf_percentual != null).map((r) => ({ label: shortMonthLabel(r.data), value: r.bf_percentual! }));
+  const bfData: ChartPoint[] = monthlyRows.filter((r) => r.bf_atual != null).map((r) => ({ label: shortMonthLabel(r.data), value: r.bf_atual! }));
   const latestSaldo = [...monthlyRows].reverse().find((r) => r.saldo_total_atual != null)?.saldo_total_atual ?? null;
   const livrosRows = monthlyRows.filter((r) => r.livros_total_ano != null);
   const livrosData: ChartPoint[] = livrosRows.map((r, i) => ({
@@ -519,7 +519,7 @@ function QuantitativoTab({
     .filter(Boolean);
   const uniqueProjetos = Array.from(new Set(projetos));
   const hasMonthlyData = monthlyRows.some((r) =>
-    r.valor_guardado_mes != null || r.bf_percentual != null || r.saldo_total_atual != null || r.livros_total_ano != null
+    r.valor_guardado_mes != null || r.bf_atual != null || r.saldo_total_atual != null || r.livros_total_ano != null
   ) || uniqueProjetos.length > 0;
 
   return (
@@ -617,7 +617,7 @@ function QuantitativoTab({
   );
 }
 const qtSt = StyleSheet.create({
-  scroll: { padding: 16, paddingBottom: 40 },
+  scroll: { padding: 16, paddingBottom: 120 },
   sub: { fontSize: 12, fontFamily: "Inter_400Regular", marginBottom: 10 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 4 },
   empty: { alignItems: "center", gap: 10, paddingVertical: 20 },

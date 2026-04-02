@@ -423,7 +423,7 @@ type MonthlyForm = {
   tratamento_ok: boolean | null;
   trabalhou_projeto: boolean | null;
   qual_projeto_avancos: string | null;
-  bf_percentual: number | null;
+  bf_atual: number | null;
   livros_total_ano: number | null;
   seguidores_linkedin: number | null;
   impressoes_linkedin: number | null;
@@ -436,7 +436,7 @@ const defaultMonthly = (): MonthlyForm => ({
   tratamento_ok: null,
   trabalhou_projeto: null,
   qual_projeto_avancos: null,
-  bf_percentual: null,
+  bf_atual: null,
   livros_total_ano: null,
   seguidores_linkedin: null,
   impressoes_linkedin: null,
@@ -478,7 +478,7 @@ export default function CheckinScreen() {
           tratamento_ok: data.tratamento_ok ?? null,
           trabalhou_projeto: data.trabalhou_projeto ?? null,
           qual_projeto_avancos: data.qual_projeto_avancos ?? null,
-          bf_percentual: data.bf_percentual ?? null,
+          bf_atual: data.bf_atual ?? null,
           livros_total_ano: data.livros_total_ano ?? null,
           seguidores_linkedin: data.seguidores_linkedin ?? null,
           impressoes_linkedin: data.impressoes_linkedin ?? null,
@@ -523,7 +523,7 @@ export default function CheckinScreen() {
     // ── Sync metas.valor_atual from monthly check-in fields ──────────────────
     const metaSyncs: Array<{ id: string; val: number | null }> = [
       { id: META_IDS_MONTHLY.reserva,      val: monthly.saldo_total_atual },
-      { id: META_IDS_MONTHLY.bf,           val: monthly.bf_percentual },
+      { id: META_IDS_MONTHLY.bf,           val: monthly.bf_atual },
       { id: META_IDS_MONTHLY.livros,       val: monthly.livros_total_ano },
       { id: META_IDS_MONTHLY.linkedin_seg, val: monthly.seguidores_linkedin },
       { id: META_IDS_MONTHLY.linkedin_imp, val: monthly.impressoes_linkedin },
@@ -656,11 +656,11 @@ export default function CheckinScreen() {
               <SectionHeader label="Fitness — Métricas do mês" icon="activity" colors={colors} />
               <TappableFieldRow
                 label="% de gordura atual (BF%)"
-                displayValue={fmtNum(monthly.bf_percentual)}
-                initialValue={fmtNum(monthly.bf_percentual)}
+                displayValue={fmtNum(monthly.bf_atual)}
+                initialValue={fmtNum(monthly.bf_atual)}
                 placeholder="Ex: 14.5"
                 keyboardType="decimal-pad"
-                onSave={(v) => setM("bf_percentual", v ? Number(v.replace(",", ".")) : null)}
+                onSave={(v) => setM("bf_atual", v ? Number(v.replace(",", ".")) : null)}
                 colors={colors}
               />
 

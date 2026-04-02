@@ -349,7 +349,7 @@ export default function MetasScreen() {
   const inglesStatus: GoalStatus = inglesConq ? "conquistado" : inglesLevel ? "em_andamento" : "pendente";
 
   type CkMonthly = Checkin & {
-    bf_percentual?: number | null;
+    bf_atual?: number | null;
     livros_total_ano?: number | null;
     seguidores_linkedin?: number | null;
     impressoes_linkedin?: number | null;
@@ -376,8 +376,8 @@ export default function MetasScreen() {
   const impStatus: GoalStatus   = impAtual != null ? "em_andamento" : "pendente";
 
   // ── BF% from checkins (corrected column name) ────────────────────────────
-  const bfCk = ckM.filter((c) => c.bf_percentual != null).sort((a, b) => b.data.localeCompare(a.data));
-  const bfAtual: number | null = bfMeta?.valor_atual ?? bfCk[0]?.bf_percentual ?? null;
+  const bfCk = ckM.filter((c) => c.bf_atual != null).sort((a, b) => b.data.localeCompare(a.data));
+  const bfAtual: number | null = bfMeta?.valor_atual ?? bfCk[0]?.bf_atual ?? null;
   const bfStatus: GoalStatus = bfAtual == null ? "pendente" : bfAtual <= 11 ? "conquistado" : bfAtual <= 15 ? "em_andamento" : "pendente";
 
   // ── Week-based calculations ──────────────────────────────────────────────

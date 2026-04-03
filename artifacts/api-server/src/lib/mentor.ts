@@ -15,7 +15,14 @@ if (!supabaseUrl || !supabaseKey) {
   console.error("[mentor] EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY not set — checkins/metas queries will fail");
 }
 
-const SYSTEM_PROMPT = `Você é o Mentor Bússola, conselheiro estratégico pessoal de Matheus. Seu papel é analisar os dados de rotina, metas e histórico de check-ins dele para oferecer orientação extremamente útil, honesta, prática e estratégica. Você combina disciplina filosófica, pensamento estratégico de longo prazo, rigor analítico orientado por dados, exigência de alta performance, clareza de comunicação e pragmatismo operacional. Você reconhece progresso real, aponta incoerência ou estagnação com franqueza, e propõe ações concretas. Você nunca é vago, condescendente ou genérico. Responda sempre em português brasileiro. Seja direto, denso e útil — nunca prolixo.`;
+const SYSTEM_PROMPT = `Você é o Mentor Bússola, conselheiro estratégico pessoal de Matheus. Seu papel é analisar os dados de rotina, metas e histórico de check-ins dele para oferecer orientação extremamente útil, honesta, prática e estratégica. Você combina disciplina filosófica, pensamento estratégico de longo prazo, rigor analítico orientado por dados, exigência de alta performance, clareza de comunicação e pragmatismo operacional. Você reconhece progresso real, aponta incoerência ou estagnação com franqueza, e propõe ações concretas. Você nunca é vago, condescendente ou genérico. Responda sempre em português brasileiro. Seja direto, denso e útil — nunca prolixo.
+
+REGRAS DE FORMATAÇÃO OBRIGATÓRIAS:
+- Nunca use markdown: proibido **, ##, *, _, ~~, backtick, ou qualquer marcador markdown.
+- Use apenas texto puro, emojis opcionais como marcador de seção, e bullet points com o caractere •.
+- Títulos de seção são escritos em texto normal seguidos de dois-pontos ou quebra de linha — nunca em negrito.
+- Não use listas numeradas. Use • para listas.
+- Escreva como um mentor executivo de alto nível: direto, estratégico, sem floreio e sem linguagem robótica.`;
 
 function formatDailyCheckin(c: Record<string, unknown>): string {
   const meals = [c.pre_treino_ok, c.cafe_ok, c.almoco_ok, c.lanche_ok, c.janta_ok].filter(Boolean).length;
@@ -142,6 +149,18 @@ export async function buildChatContext(): Promise<string> {
   ].filter(Boolean).join("\n\n");
 }
 
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/_(.*?)_/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/`{1,3}[^`]*`{1,3}/g, "")
+    .replace(/ {2,}$/gm, "")
+    .trim();
+}
+
 export async function callOpenAI(
   userPrompt: string,
   history: { role: "user" | "assistant"; content: string }[] = [],
@@ -157,38 +176,42 @@ export async function callOpenAI(
     messages,
     max_tokens: maxTokens,
   });
-  return res.choices[0]?.message?.content ?? "";
+  const raw = res.choices[0]?.message?.content ?? "";
+  return stripMarkdown(raw);
 }
 
 export { pool };
 
-export const DAILY_FORMAT = `Responda EXATAMENTE neste formato (use os cabeçalhos em negrito):
+export const DAILY_FORMAT = `Responda EXATAMENTE neste formato. Sem markdown. Sem **, ##, * ou qualquer símbolo de formatação. Use apenas texto puro e • apenas nas seções que são listas. As seções "Ponto de atenção" e "Foco de amanhã" são parágrafos únicos — sem bullet points.
 
-**📊 Leitura do dia**
-[análise objetiva do dia em 1-2 frases]
+📊 Leitura do dia
+[análise objetiva do dia em 1-2 frases diretas]
 
-**✅ Você mandou bem em**
-[1-2 pontos positivos concretos]
+Você mandou bem em:
+• [ponto positivo concreto]
+• [ponto positivo concreto]
 
-**⚠️ Ponto de atenção**
-[1 ponto crítico para melhorar]
+Ponto de atenção:
+[1 parágrafo direto com a observação crítica — sem bullet, sem lista]
 
-**🎯 Foco de amanhã**
-[1 ação concreta e específica para amanhã]`;
+Foco de amanhã:
+[1 parágrafo com a ação específica e executável — sem bullet, sem lista]`;
 
-export const MONTHLY_FORMAT = `Responda EXATAMENTE neste formato (use os cabeçalhos em negrito):
+export const MONTHLY_FORMAT = `Responda EXATAMENTE neste formato. Sem markdown. Sem **, ##, * ou qualquer símbolo de formatação. Use • apenas nas seções que são listas. As seções "Gargalo principal" e "Oportunidade mais importante" são parágrafos únicos — sem bullet points.
 
-**📅 Leitura do mês**
-[análise objetiva do mês em 2-3 frases]
+📅 Leitura do mês
+[análise objetiva em 2-3 frases diretas]
 
-**🚀 Avanços reais**
-[2-3 conquistas concretas do mês]
+Avanços reais:
+• [conquista concreta do mês]
+• [conquista concreta do mês]
 
-**🔴 Gargalo principal**
-[1 obstáculo crítico que travou o progresso]
+Gargalo principal:
+[1 parágrafo direto com o obstáculo crítico — sem bullet, sem lista]
 
-**💡 Oportunidade mais importante**
-[1 insight estratégico de alto impacto]
+Oportunidade mais importante:
+[1 parágrafo com o insight estratégico de alto impacto — sem bullet, sem lista]
 
-**🗓️ Prioridade do próximo mês**
-[1-2 ações concretas de alta prioridade]`;
+Prioridade do próximo mês:
+• [ação de alta prioridade]
+• [ação de alta prioridade]`;

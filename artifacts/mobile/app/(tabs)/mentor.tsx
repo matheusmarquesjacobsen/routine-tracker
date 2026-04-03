@@ -240,13 +240,16 @@ export default function MentorScreen() {
       </View>
 
       {historyLoading ? (
-        <ActivityIndicator color={colors.tint} style={{ marginTop: 40 }} />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator color={colors.tint} />
+        </View>
       ) : (
         <FlatList
           ref={flatRef}
           data={messages}
           keyExtractor={(m) => m.id}
-          contentContainerStyle={[styles.messagesList, { paddingBottom: insets.bottom + 80 }]}
+          style={styles.messagesFlex}
+          contentContainerStyle={[styles.messagesList, { paddingBottom: 16 }]}
           showsVerticalScrollIndicator={false}
           onContentSizeChange={scrollToBottom}
           renderItem={({ item }) => <MessageBubble msg={item} colors={colors} />}
@@ -309,6 +312,8 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
   headerSub: { fontSize: 12, fontFamily: "Inter_500Medium" },
   refreshBtn: { padding: 8 },
+  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
+  messagesFlex: { flex: 1 },
   messagesList: { paddingTop: 12 },
   typingRow: { paddingHorizontal: 16, marginBottom: 8 },
   typingBubble: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 12, alignSelf: "flex-start", maxWidth: "78%" },

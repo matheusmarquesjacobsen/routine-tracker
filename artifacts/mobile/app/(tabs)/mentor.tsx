@@ -143,7 +143,7 @@ export default function MentorScreen() {
       role: "system",
       content: ui.length > 0
         ? `— Histórico do Mentor Bússola —`
-        : "Olá! Sou o Bússola, seu mentor estratégico. Salve um check-in ou envie uma mensagem para começarmos.",
+        : "Salve um check-in ou envie uma mensagem para começar.",
       timestamp: new Date().toISOString(),
     };
 
@@ -272,7 +272,7 @@ export default function MentorScreen() {
         <TextInput
           value={input}
           onChangeText={setInput}
-          placeholder="Mensagem para o Bússola..."
+          placeholder="Digite sua mensagem..."
           placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text, backgroundColor: colors.background, borderColor: colors.border }]}
           multiline

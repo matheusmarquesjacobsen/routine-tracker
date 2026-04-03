@@ -124,7 +124,8 @@ export default function MentorScreen() {
   const colors = Colors[colorScheme === "dark" ? "dark" : "light"];
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
-  const TAB_BAR_HEIGHT = 49;
+  const TAB_BAR_HEIGHT = isWeb ? 84 : 49;
+  const BOTTOM_OFFSET = TAB_BAR_HEIGHT + (isWeb ? 0 : insets.bottom);
 
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [input, setInput] = useState("");
@@ -218,7 +219,7 @@ export default function MentorScreen() {
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? TAB_BAR_HEIGHT : 0}
+      keyboardVerticalOffset={BOTTOM_OFFSET}
     >
       <View
         style={[
@@ -270,7 +271,7 @@ export default function MentorScreen() {
       <View
         style={[
           styles.inputBar,
-          { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: isWeb ? 16 : insets.bottom + TAB_BAR_HEIGHT + 8 },
+          { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: 8, marginBottom: BOTTOM_OFFSET },
         ]}
       >
         <TextInput

@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -21,6 +21,7 @@ import {
   sendChatMessage,
   type MentorMessage,
 } from "@/lib/mentor-api";
+import { onMentorRefresh } from "@/lib/mentor-refresh";
 
 type UIMessage = {
   id: string;
@@ -165,6 +166,14 @@ export default function MentorScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  useEffect(() => {
+    const unsubscribe = onMentorRefresh(() => {
+      console.log("[Mentor] refresh signal received — reloading messages");
+      load();
+    });
+    return unsubscribe;
+  }, [load]);
 
   const scrollToBottom = () => {
     setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 100);

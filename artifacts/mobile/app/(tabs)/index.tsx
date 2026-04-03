@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { useCheckin } from "@/context/CheckinContext";
 import { triggerDailyMentor, triggerMonthlyMentor } from "@/lib/mentor-api";
+import { signalMentorRefresh } from "@/lib/mentor-refresh";
 import { supabase } from "@/lib/supabase";
 import { setupNotifications } from "@/lib/notifications";
 
@@ -521,6 +522,7 @@ export default function CheckinScreen() {
       .then((r) => {
         if (r) {
           console.log("[CheckIn] mentor response received, message id=", r.id);
+          signalMentorRefresh();
         } else {
           console.warn("[CheckIn] mentor trigger returned null — check API server logs");
           mentorFiredRef.current = false;
@@ -580,6 +582,7 @@ export default function CheckinScreen() {
         .then((r) => {
           if (r) {
             console.log("[CheckIn] mentor response received, message id=", r.id);
+            signalMentorRefresh();
           } else {
             console.warn("[CheckIn] mentor monthly trigger returned null — check API server logs");
             mentorMonthlyFiredRef.current = false;

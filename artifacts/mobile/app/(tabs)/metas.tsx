@@ -342,6 +342,8 @@ export default function MetasScreen() {
     livros_total_ano?: number | null;
     seguidores_linkedin_mes?: number | null;
     impressoes_mes?: number | null;
+    trabalhou_projeto?: boolean | null;
+    qual_projeto_avancos?: string | null;
   };
   const ckM = checkins as CkMonthly[];
 
@@ -420,7 +422,11 @@ export default function MetasScreen() {
   const frezzeMeta  = byId(META_IDS.frezze);
   const frezzeConq = (frezzeMeta?.valor_atual ?? 0) >= 1;
   const projetoMeta = byId(META_IDS.projeto);
-  const projetoConq = (projetoMeta?.valor_atual ?? 0) >= 1;
+  const projetoCkRows = ckM
+    .filter((c) => c.data >= YEAR_START && c.trabalhou_projeto === true && c.qual_projeto_avancos?.trim())
+    .sort((a, b) => a.data.localeCompare(b.data));
+  const uniqueMetaProjetos = Array.from(new Set(projetoCkRows.map((r) => r.qual_projeto_avancos!.trim())));
+  const projetoConq = uniqueMetaProjetos.length > 0;
 
   // ── Binary toggle ─────────────────────────────────────────────────────────
   const toggleBinary = (meta: Meta | undefined, conq: boolean, area: string, titulo: string) => {
@@ -663,45 +669,13 @@ export default function MetasScreen() {
             titulo="Desenvolvendo algum projeto à parte"
             colors={colors}
             checked={projetoConq}
-            onPress={projetoConq ? undefined : () => toggleBinary(projetoMeta, projetoConq, "projetos", "Desenvolvendo algum projeto à parte")}
-            onCheckPress={projetoConq ? () => toggleBinary(projetoMeta, projetoConq, "projetos", "Desenvolvendo algum projeto à parte") : undefined}
           >
             {projetoConq ? (
-              projetoSaved && projetoName.trim() ? (
-                <TouchableOpacity
-                  onPress={() => setProjetoSaved(false)}
-                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[sc.det, { color: colors.text, flex: 1 }]}>{projetoName}</Text>
-                  <Feather name="edit-2" size={13} color={colors.textMuted} />
-                </TouchableOpacity>
-              ) : (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <TextInput
-                    style={[
-                      sc.projetoInput,
-                      { flex: 1, backgroundColor: colors.surfaceSecondary, color: colors.text, borderColor: colors.border },
-                    ]}
-                    placeholder="Nome do projeto..."
-                    placeholderTextColor={colors.textMuted}
-                    value={projetoName}
-                    onChangeText={setProjetoName}
-                    returnKeyType="done"
-                    onSubmitEditing={handleProjetoSave}
-                    autoFocus={!projetoName}
-                  />
-                  <TouchableOpacity
-                    onPress={handleProjetoSave}
-                    style={{ backgroundColor: colors.tint, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 }}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={{ color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" }}>Salvar</Text>
-                  </TouchableOpacity>
-                </View>
-              )
+              uniqueMetaProjetos.map((p, i) => (
+                <Text key={i} style={[sc.det, { color: colors.text }]}>{p}</Text>
+              ))
             ) : (
-              <Text style={[sc.det, { color: colors.textMuted }]}>Toque para marcar como ativo</Text>
+              <Text style={[sc.det, { color: colors.textMuted }]}>Nenhum projeto registrado em 2026</Text>
             )}
           </GoalCard>
 

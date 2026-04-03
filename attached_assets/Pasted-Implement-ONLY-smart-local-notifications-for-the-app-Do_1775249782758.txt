@@ -1,0 +1,82 @@
+Implement ONLY smart local notifications for the app.
+
+Do NOT change UI design.
+Do NOT change Mentor IA yet.
+Do NOT refactor unrelated code.
+
+GOAL:
+Create intelligent reminder notifications for daily and monthly check-ins.
+
+================================
+1. DAILY NOTIFICATIONS
+================================
+
+Required behavior:
+
+A. Morning reminder
+- send a local notification every day at 08:30
+- message example:
+  "Bom dia. Hora de preencher seu check-in diário."
+
+B. Night reminder
+- send a second local notification every day at 21:30 ONLY if the daily check-in has NOT been completed yet for that day
+- message example:
+  "Você ainda não preencheu seu check-in diário hoje."
+
+C. If the daily check-in was already completed before 21:30:
+- do NOT send the night reminder
+
+================================
+2. MONTHLY NOTIFICATION
+================================
+
+Required behavior:
+- send a local notification every month on day 7 at 08:30
+- message example:
+  "Hora de atualizar seu check-in mensal."
+
+- if the monthly check-in for the current month was already completed, do NOT send redundant reminders that month
+
+================================
+3. IMPLEMENTATION RULES
+================================
+
+- use local notifications suitable for the current React Native / Expo stack
+- request notification permissions properly
+- create reliable scheduling logic
+- on app startup / app resume, re-check notification scheduling state
+- if needed, store notification scheduling metadata locally
+- daily reminder logic must check actual check-in completion status before deciding whether to schedule or suppress the night notification
+
+================================
+4. CHECK-IN COMPLETION LOGIC
+================================
+
+Daily completion:
+- define clearly what counts as "daily check-in completed"
+- use the existing saved daily check-in record for the current day
+
+Monthly completion:
+- define clearly what counts as "monthly check-in completed"
+- use the existing saved monthly check-in record for the current month
+
+================================
+5. DO NOT
+================================
+
+- do not change the visual design of the app
+- do not add new screens
+- do not touch Mentor IA yet
+- do not change historical metrics
+- do not refactor unrelated files
+
+================================
+6. OUTPUT
+================================
+
+When done, show me:
+1. which file handles notification scheduling
+2. how the 08:30 daily notification is scheduled
+3. how the 21:30 daily reminder is conditionally skipped
+4. how the day-7 monthly notification is scheduled
+5. how daily/monthly completion is checked

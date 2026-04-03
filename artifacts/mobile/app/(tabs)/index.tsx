@@ -25,7 +25,7 @@ import { useCheckin } from "@/context/CheckinContext";
 import { triggerDailyMentor, triggerMonthlyMentor } from "@/lib/mentor-api";
 import { signalMentorRefresh } from "@/lib/mentor-refresh";
 import { supabase } from "@/lib/supabase";
-import { setupNotifications } from "@/lib/notifications";
+import { setupNotifications, cancelNightReminder, cancelMonthlyReminder } from "@/lib/notifications";
 
 type FeatherName = ComponentProps<typeof Feather>["name"];
 type CheckinTab = "Diário" | "Mensal";
@@ -506,6 +506,7 @@ export default function CheckinScreen() {
     }
 
     console.log("[CheckIn] check-in saved successfully, id=", result.id);
+    cancelNightReminder().catch(() => {});
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     showToast("Check-in diário salvo com sucesso");
 
@@ -559,6 +560,7 @@ export default function CheckinScreen() {
     }
 
     console.log("[CheckIn] check-in saved successfully, id=", savedRecord?.id ?? monthlyId);
+    cancelMonthlyReminder().catch(() => {});
 
     // ── Sync metas.valor_atual from monthly check-in fields ──────────────────
     const metaSyncs: Array<{ id: string; val: number | null }> = [

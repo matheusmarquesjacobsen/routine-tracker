@@ -455,6 +455,8 @@ export default function CheckinScreen() {
   const isWeb = Platform.OS === "web";
 
   const [tab, setTab] = useState<CheckinTab>("Diário");
+  const mentorFiredRef = useRef(false);
+  const mentorMonthlyFiredRef = useRef(false);
 
   const [monthly, setMonthly] = useState<MonthlyForm>(defaultMonthly());
   const [monthlyId, setMonthlyId] = useState<string | null>(null);
@@ -497,26 +499,37 @@ export default function CheckinScreen() {
 
   const handleSaveDaily = async () => {
     const result = await save();
-    if (result.success) {
-      console.log("[CheckIn] daily save succeeded, id=", result.id);
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showToast("Check-in diário salvo com sucesso");
-      const checkin = { ...form, id: result.id ?? "", created_at: new Date().toISOString() };
-      console.log("[CheckIn] triggering daily mentor, checkin.data=", checkin.data);
-      triggerDailyMentor(checkin as unknown as Record<string, unknown>)
-        .then((r) => {
-          if (r) {
-            console.log("[CheckIn] mentor daily OK, message id=", r.id);
-          } else {
-            console.warn("[CheckIn] mentor daily returned null (check API server logs)");
-          }
-        })
-        .catch((err) => {
-          console.error("[CheckIn] mentor daily trigger threw:", err);
-        });
-    } else {
+    if (!result.success) {
       Alert.alert("Erro ao salvar", error ?? "Tente novamente.");
+      return;
     }
+
+    console.log("[CheckIn] check-in saved successfully, id=", result.id);
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    showToast("Check-in diário salvo com sucesso");
+
+    if (mentorFiredRef.current) {
+      console.log("[CheckIn] mentor already triggered this session, skipping");
+      return;
+    }
+    mentorFiredRef.current = true;
+
+    const savedCheckin = result.record as unknown as Record<string, unknown>;
+    console.log("[CheckIn] mentor trigger started, checkin.data=", savedCheckin?.data ?? result.id);
+
+    triggerDailyMentor(savedCheckin)
+      .then((r) => {
+        if (r) {
+          console.log("[CheckIn] mentor response received, message id=", r.id);
+        } else {
+          console.warn("[CheckIn] mentor trigger returned null — check API server logs");
+          mentorFiredRef.current = false;
+        }
+      })
+      .catch((err) => {
+        console.error("[CheckIn] mentor trigger error:", err);
+        mentorFiredRef.current = false;
+      });
   };
 
   const handleSaveMonthly = async () => {
@@ -525,16 +538,25 @@ export default function CheckinScreen() {
     const key = currentMonthKey();
     const payload = { ...monthly, data: key };
 
-    let savedId = monthlyId;
+    let savedRecord: Record<string, unknown> | null = null;
+
     if (monthlyId) {
-      const { error: e } = await supabase.from("checkins").update(payload).eq("id", monthlyId);
+      const { data, error: e } = await supabase
+        .from("checkins")
+        .update(payload)
+        .eq("id", monthlyId)
+        .select()
+        .single();
       if (e) { setMonthlyError(e.message); setIsSavingMonthly(false); return; }
+      savedRecord = (data ?? null) as Record<string, unknown> | null;
     } else {
       const { data, error: e } = await supabase.from("checkins").insert(payload).select().single();
       if (e) { setMonthlyError(e.message); setIsSavingMonthly(false); return; }
-      savedId = data?.id ?? null;
-      setMonthlyId(savedId);
+      savedRecord = (data ?? null) as Record<string, unknown> | null;
+      setMonthlyId(savedRecord?.id as string ?? null);
     }
+
+    console.log("[CheckIn] check-in saved successfully, id=", savedRecord?.id ?? monthlyId);
 
     // ── Sync metas.valor_atual from monthly check-in fields ──────────────────
     const metaSyncs: Array<{ id: string; val: number | null }> = [
@@ -550,8 +572,26 @@ export default function CheckinScreen() {
         .map((u) => supabase.from("metas").update({ valor_atual: u.val }).eq("id", u.id))
     );
 
-    const monthlyCheckin = { ...monthly, data: key };
-    triggerMonthlyMentor(monthlyCheckin as unknown as Record<string, unknown>).catch(() => {});
+    if (!mentorMonthlyFiredRef.current) {
+      mentorMonthlyFiredRef.current = true;
+      const checkinForMentor = savedRecord ?? ({ ...monthly, data: key } as unknown as Record<string, unknown>);
+      console.log("[CheckIn] mentor trigger started, checkin.data=", checkinForMentor.data ?? key);
+      triggerMonthlyMentor(checkinForMentor)
+        .then((r) => {
+          if (r) {
+            console.log("[CheckIn] mentor response received, message id=", r.id);
+          } else {
+            console.warn("[CheckIn] mentor monthly trigger returned null — check API server logs");
+            mentorMonthlyFiredRef.current = false;
+          }
+        })
+        .catch((err) => {
+          console.error("[CheckIn] mentor monthly trigger error:", err);
+          mentorMonthlyFiredRef.current = false;
+        });
+    } else {
+      console.log("[CheckIn] mentor already triggered this session, skipping");
+    }
 
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     showToast("Check-in mensal salvo com sucesso");

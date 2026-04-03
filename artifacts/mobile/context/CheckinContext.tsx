@@ -50,7 +50,7 @@ type CheckinContextType = {
   savedToday: boolean;
   error: string | null;
   setField: <K extends keyof CheckinForm>(key: K, value: CheckinForm[K]) => void;
-  save: () => Promise<{ success: boolean; id?: string }>;
+  save: () => Promise<{ success: boolean; id?: string; record?: Checkin }>;
 };
 
 const CheckinContext = createContext<CheckinContextType | null>(null);
@@ -133,7 +133,7 @@ export function CheckinProvider({ children }: { children: React.ReactNode }) {
       setSavedToday(true);
     }
     setIsSaving(false);
-    return { success: true, id: result.data?.id };
+    return { success: true, id: result.data?.id, record: result.data ?? undefined };
   }, [form, existingId]);
 
   return (

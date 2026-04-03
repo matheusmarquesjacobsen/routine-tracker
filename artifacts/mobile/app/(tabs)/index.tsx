@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Colors from "@/constants/colors";
 import { useCheckin } from "@/context/CheckinContext";
-import { generateCheckinFeedback, fetchLast30DaysCheckins } from "@/lib/ai";
+import { triggerDailyMentor, triggerMonthlyMentor } from "@/lib/mentor-api";
 import { supabase } from "@/lib/supabase";
 import { setupNotifications } from "@/lib/notifications";
 
@@ -500,10 +500,8 @@ export default function CheckinScreen() {
     if (result.success) {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast("Check-in diário salvo com sucesso");
-      fetchLast30DaysCheckins().then((recent) => {
-        const checkin = { ...form, id: result.id ?? "", created_at: new Date().toISOString() };
-        generateCheckinFeedback(checkin, recent).catch(() => {});
-      }).catch(() => {});
+      const checkin = { ...form, id: result.id ?? "", created_at: new Date().toISOString() };
+      triggerDailyMentor(checkin as unknown as Record<string, unknown>).catch(() => {});
     } else {
       Alert.alert("Erro ao salvar", error ?? "Tente novamente.");
     }
@@ -539,6 +537,9 @@ export default function CheckinScreen() {
         .filter((u) => u.val != null)
         .map((u) => supabase.from("metas").update({ valor_atual: u.val }).eq("id", u.id))
     );
+
+    const monthlyCheckin = { ...monthly, data: key };
+    triggerMonthlyMentor(monthlyCheckin as unknown as Record<string, unknown>).catch(() => {});
 
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     showToast("Check-in mensal salvo com sucesso");

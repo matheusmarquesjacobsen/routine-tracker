@@ -1,0 +1,141 @@
+Implement the AI mentor feature for the "Mentor IA" tab using OpenAI API through a secure backend only.
+
+IMPORTANT:
+- Do NOT expose the OpenAI API key in the React Native / Expo client
+- Do NOT use EXPO_PUBLIC_OPENAI_API_KEY in the mobile app
+- The OpenAI key must stay server-side only
+- Use a secure backend route or server function to call OpenAI
+- Do NOT change other app screens unless necessary for integration
+
+GOAL:
+Create a conversational AI mentor called "Mentor Bússola" that analyzes the user's daily and monthly check-ins, historical patterns, and current goals.
+
+================================
+1. BACKEND ARCHITECTURE
+================================
+
+Create a secure server-side integration for OpenAI.
+
+Requirements:
+- store OPENAI_API_KEY only in server-side environment variables
+- create backend function(s) that the app can call securely
+- the mobile app must never call OpenAI directly
+- use the official OpenAI server-side JS/TS library
+
+================================
+2. MENTOR ROLE
+================================
+
+Implement the mentor persona with this system behavior in Portuguese:
+
+"Você é o Mentor Bússola, conselheiro estratégico pessoal de Matheus. Seu papel é analisar os dados de rotina, metas e histórico de check-ins dele para oferecer orientação extremamente útil, honesta, prática e estratégica. Você combina disciplina filosófica, pensamento estratégico de longo prazo, rigor analítico orientado por dados, exigência de alta performance, clareza de comunicação e pragmatismo operacional. Você reconhece progresso real, aponta incoerências com precisão e ajuda a alinhar a execução diária com uma vida de saúde, alto desempenho físico, sucesso empresarial, excelência comercial, leitura, fluência em inglês, produtividade, crescimento de marca pessoal e construção de patrimônio. Sempre responda em português."
+
+================================
+3. TRIGGERS
+================================
+
+Create 3 trigger modes:
+
+A. daily_checkin
+Triggered automatically after saving a daily check-in
+
+B. monthly_checkin
+Triggered automatically after saving a monthly check-in
+
+C. chat
+Triggered when the user sends a message in the Mentor IA tab
+
+IMPORTANT:
+The mentor must respond automatically after EVERY successful daily or monthly check-in save.
+The response must be generated, stored, and shown in the Mentor IA conversation history.
+
+================================
+4. CONTEXT BUILDING
+================================
+
+For daily_checkin:
+- include the newly saved daily check-in
+- include recent daily check-ins (last 7 days)
+- include current goal summaries
+- include latest monthly check-in if available
+
+For monthly_checkin:
+- include the newly saved monthly check-in
+- include monthly records from the year
+- include current goal summaries
+- include a short daily summary of the last 30 days if available
+
+For chat:
+- include recent conversation history
+- include recent check-ins
+- include current metas state
+
+================================
+5. RESPONSE FORMATS
+================================
+
+For daily_checkin responses, use a short structured format:
+- Leitura do dia
+- Você mandou bem em
+- Ponto de atenção
+- Foco de amanhã
+
+For monthly_checkin responses:
+- Leitura do mês
+- Avanços reais
+- Gargalo principal
+- Oportunidade mais importante
+- Prioridade do próximo mês
+
+For chat:
+- respond conversationally, but still as a strategic mentor
+
+================================
+6. DATA STORAGE
+================================
+
+Create a dedicated table for mentor messages if it does not exist yet, for example:
+mentor_messages
+
+Suggested fields:
+- id
+- created_at
+- trigger_type
+- user_message
+- assistant_message
+- metadata_json
+
+Do not break existing tables.
+
+================================
+7. APP INTEGRATION
+================================
+
+In the "Mentor IA" tab:
+- replace the current placeholder state
+- load conversation history from the backend / Supabase
+- allow the user to send a message
+- render mentor replies in chat format
+- after successful daily/monthly check-in save, automatically create and store a mentor response
+- automatically show these generated responses when the user opens the Mentor IA tab later
+
+================================
+8. SAFETY / IMPLEMENTATION RULES
+================================
+
+- Keep OpenAI calls server-side only
+- Do not expose secrets in the mobile app
+- Do not use fake/mock responses once the backend is connected
+- Keep the visual design close to the current Mentor IA screen
+- Do not redesign unrelated tabs
+
+================================
+9. OUTPUT
+================================
+
+When done, show me:
+1. which backend file/function calls OpenAI
+2. which environment variable is required server-side
+3. which table stores mentor messages
+4. how daily/monthly check-in save now triggers the mentor
+5. which file renders the Mentor IA chat screen

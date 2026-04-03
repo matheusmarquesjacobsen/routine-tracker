@@ -159,8 +159,14 @@ export default function MentorScreen() {
         timestamp: new Date().toISOString(),
       };
       setMessages([welcome, dateLabel, ...ui]);
+      setChatHistory(
+        ui
+          .filter((m) => m.role !== "system")
+          .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }))
+      );
     } else {
       setMessages([welcome]);
+      setChatHistory([]);
     }
     setHistoryLoading(false);
   }, []);

@@ -46,7 +46,7 @@ router.post("/mentor/daily", async (req, res) => {
     const prompt = `${context}\n\n${DAILY_FORMAT}`;
 
     console.log("[mentor/daily] calling OpenAI...");
-    const reply = await callOpenAI(prompt, [], 600);
+    const reply = await callOpenAI(prompt, [], 800);
     console.log("[mentor/daily] OpenAI responded, reply length=", reply.length);
 
     const { rows } = await pool.query(
@@ -70,7 +70,7 @@ router.post("/mentor/monthly", async (req, res) => {
 
     const context = await buildMonthlyContext(checkin);
     const prompt = `${context}\n\n${MONTHLY_FORMAT}`;
-    const reply = await callOpenAI(prompt, [], 800);
+    const reply = await callOpenAI(prompt, [], 1000);
 
     const { rows } = await pool.query(
       `INSERT INTO mentor_messages (trigger_type, assistant_message, metadata_json)

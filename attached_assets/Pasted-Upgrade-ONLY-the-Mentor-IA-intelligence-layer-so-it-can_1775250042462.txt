@@ -1,0 +1,130 @@
+Upgrade ONLY the Mentor IA intelligence layer so it can identify long-term patterns and recommend priorities.
+
+Do NOT redesign the screen.
+Do NOT change notification logic.
+Do NOT refactor unrelated code.
+
+GOAL:
+Make Mentor Bússola analyze the user's behavior over time and explicitly tell the user where to prioritize.
+
+================================
+1. NEW MENTOR CAPABILITIES
+================================
+
+The mentor must go beyond reacting to the latest check-in.
+
+It must now:
+1. identify patterns across time
+2. identify recurring gaps
+3. identify strengths
+4. define priority areas
+5. recommend the highest-leverage next action
+
+================================
+2. CONTEXT WINDOWS
+================================
+
+When generating a mentor response, include analysis from:
+- last 7 days
+- last 30 days
+- current month
+- current goals / metas state
+
+Use existing daily and monthly check-ins plus current metas data.
+
+================================
+3. PATTERN DETECTION
+================================
+
+The mentor should explicitly look for patterns such as:
+- repeated neglect of English
+- repeated neglect of LinkedIn
+- consistency in training / sleep / diet
+- mismatch between stated goals and actual behavior
+- financial progress or stagnation
+- project execution consistency
+- personal brand growth or stagnation
+
+================================
+4. PRIORITIZATION
+================================
+
+Each automatic mentor response should now include a clear prioritization layer.
+
+Daily responses should answer:
+- what mattered most today
+- what is the main risk
+- what should be prioritized tomorrow
+
+Monthly responses should answer:
+- where the user is progressing
+- where the user is stuck
+- what the single highest priority area is right now
+
+================================
+5. RESPONSE FORMAT
+================================
+
+For daily responses, use this structure in Portuguese:
+
+Leitura do dia:
+...
+Padrão recente:
+...
+Seu principal acerto:
+...
+Seu principal gargalo:
+...
+Prioridade de amanhã:
+...
+Ação prática:
+...
+
+For monthly responses, use:
+
+Leitura do mês:
+...
+Padrões que estão se repetindo:
+...
+Avanços reais:
+...
+Gargalo principal:
+...
+Maior prioridade agora:
+...
+Próxima ação concreta:
+...
+
+For chat responses:
+- respond conversationally
+- but still include prioritization if relevant
+
+================================
+6. IMPLEMENTATION RULES
+================================
+
+- do not use markdown symbols like ** or ##
+- keep responses clean and premium
+- keep them direct, strategic, and practical
+- do not make them too long
+- preserve the existing mentor persona, but strengthen its analytical depth
+
+================================
+7. DO NOT
+================================
+
+- do not redesign the UI
+- do not change other tabs
+- do not change data schema unless truly necessary
+- do not remove automatic mentor trigger after check-in saves
+
+================================
+8. OUTPUT
+================================
+
+When done, show me:
+1. how the mentor now receives 7d / 30d / monthly / metas context
+2. the updated system prompt or response-generation logic
+3. one sample daily response
+4. one sample monthly response
+5. where the prioritization logic is implemented

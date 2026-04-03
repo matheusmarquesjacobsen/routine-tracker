@@ -518,30 +518,6 @@ export default function MetasScreen() {
       ) : (
         <ScrollView contentContainerStyle={sc.scroll} showsVerticalScrollIndicator={false}>
 
-          {/* ROTINA DA SEMANA */}
-          <Text style={[sc.sec, { color: colors.textMuted, marginTop: 0 }]}>ROTINA DA SEMANA</Text>
-          <View style={[sc.weekCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <View style={sc.weekGrid}>
-              <View style={sc.weekItem}>
-                <Text style={[sc.weekVal, { color: colors.tint }]}>{treinosWeek}</Text>
-                <Text style={[sc.weekLbl, { color: colors.textMuted }]}>Treinos</Text>
-              </View>
-              <View style={sc.weekItem}>
-                <Text style={[sc.weekVal, { color: colors.success }]}>{refeicoesPct != null ? `${refeicoesPct}%` : "—"}</Text>
-                <Text style={[sc.weekLbl, { color: colors.textMuted }]}>Refeições</Text>
-              </View>
-              <View style={sc.weekItem}>
-                <Text style={[sc.weekVal, { color: "#0A66C2" }]}>{postsWeek}</Text>
-                <Text style={[sc.weekLbl, { color: colors.textMuted }]}>LinkedIn</Text>
-              </View>
-              <View style={sc.weekItem}>
-                <Text style={[sc.weekVal, { color: "#10B981" }]}>{inglesWeek}</Text>
-                <Text style={[sc.weekLbl, { color: colors.textMuted }]}>Inglês</Text>
-              </View>
-            </View>
-            <Text style={[sc.weekSub, { color: colors.textMuted }]}>dias desta semana (segunda a hoje)</Text>
-          </View>
-
           {/* FINANCEIRO */}
           <Text style={[sc.sec, { color: colors.textMuted }]}>FINANCEIRO</Text>
           <GoalCard

@@ -498,10 +498,22 @@ export default function CheckinScreen() {
   const handleSaveDaily = async () => {
     const result = await save();
     if (result.success) {
+      console.log("[CheckIn] daily save succeeded, id=", result.id);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showToast("Check-in diário salvo com sucesso");
       const checkin = { ...form, id: result.id ?? "", created_at: new Date().toISOString() };
-      triggerDailyMentor(checkin as unknown as Record<string, unknown>).catch(() => {});
+      console.log("[CheckIn] triggering daily mentor, checkin.data=", checkin.data);
+      triggerDailyMentor(checkin as unknown as Record<string, unknown>)
+        .then((r) => {
+          if (r) {
+            console.log("[CheckIn] mentor daily OK, message id=", r.id);
+          } else {
+            console.warn("[CheckIn] mentor daily returned null (check API server logs)");
+          }
+        })
+        .catch((err) => {
+          console.error("[CheckIn] mentor daily trigger threw:", err);
+        });
     } else {
       Alert.alert("Erro ao salvar", error ?? "Tente novamente.");
     }

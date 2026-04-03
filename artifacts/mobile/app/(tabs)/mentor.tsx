@@ -137,6 +137,7 @@ export default function MentorScreen() {
   const load = useCallback(async () => {
     setHistoryLoading(true);
     const msgs = await fetchMentorMessages(30);
+    console.log(`[Mentor] loaded ${msgs.length} messages from API`);
     const reversed = [...msgs].reverse();
     const ui = mentorMessagesToUI(reversed);
 

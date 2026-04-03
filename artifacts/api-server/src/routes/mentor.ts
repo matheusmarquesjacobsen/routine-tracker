@@ -1,9 +1,10 @@
 import { Router, type IRouter } from "express";
-import { pool } from "@workspace/db";
 import {
   buildDailyContext,
   buildMonthlyContext,
+  buildChatContext,
   callOpenAI,
+  pool,
   DAILY_FORMAT,
   MONTHLY_FORMAT,
 } from "../lib/mentor";
@@ -27,23 +28,37 @@ router.get("/mentor/messages", async (req, res) => {
 });
 
 router.post("/mentor/daily", async (req, res) => {
+  console.log("[mentor/daily] request received, checkin_date=", req.body?.checkin?.data);
   try {
     const { checkin } = req.body as { checkin: Record<string, unknown> };
-    if (!checkin) return res.status(400).json({ error: "checkin required" });
+    if (!checkin) {
+      console.error("[mentor/daily] missing checkin in request body");
+      return res.status(400).json({ error: "checkin required" });
+    }
 
+    if (!process.env.OPENAI_API_KEY) {
+      console.error("[mentor/daily] OPENAI_API_KEY is not set — cannot call OpenAI");
+      return res.status(500).json({ error: "OPENAI_API_KEY not configured" });
+    }
+
+    console.log("[mentor/daily] building context...");
     const context = await buildDailyContext(checkin);
     const prompt = `${context}\n\n${DAILY_FORMAT}`;
+
+    console.log("[mentor/daily] calling OpenAI...");
     const reply = await callOpenAI(prompt, [], 600);
+    console.log("[mentor/daily] OpenAI responded, reply length=", reply.length);
 
     const { rows } = await pool.query(
       `INSERT INTO mentor_messages (trigger_type, assistant_message, metadata_json)
        VALUES ($1, $2, $3) RETURNING id, created_at`,
       ["daily_checkin", reply, JSON.stringify({ checkin_date: checkin.data })],
     );
+    console.log("[mentor/daily] message inserted, id=", rows[0].id);
 
     res.json({ id: rows[0].id, reply, created_at: rows[0].created_at });
   } catch (err) {
-    console.error("mentor/daily error:", err);
+    console.error("[mentor/daily] error:", err);
     res.status(500).json({ error: "Failed to generate daily feedback" });
   }
 });
@@ -78,23 +93,7 @@ router.post("/mentor/chat", async (req, res) => {
     };
     if (!message) return res.status(400).json({ error: "message required" });
 
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const fromDate = sevenDaysAgo.toISOString().split("T")[0];
-
-    const { rows: ckRows } = await pool.query(
-      `SELECT * FROM checkins WHERE data >= $1 ORDER BY data DESC LIMIT 10`,
-      [fromDate],
-    );
-    const { rows: metaRows } = await pool.query(`SELECT * FROM metas`);
-
-    const context = [
-      ckRows.length ? `=== CHECK-INS RECENTES ===\n${ckRows.map((c: Record<string, unknown>) => {
-        const meals = [c.pre_treino_ok, c.cafe_ok, c.almoco_ok, c.lanche_ok, c.janta_ok].filter(Boolean).length;
-        return `${c.data}: treinou=${c.treinou ? "sim" : "não"}, dormiu7h=${c.dormiu_7h ? "sim" : "não"}, refeições=${meals}/5, energia=${c.energia_trabalho ?? "?"}`;
-      }).join("\n")}` : "",
-      metaRows.length ? `=== METAS ===\n${metaRows.map((m: Record<string, unknown>) => `${m.area} / ${m.titulo}: atual=${m.valor_atual ?? "?"}, alvo=${m.valor_alvo ?? "?"}`).join("\n")}` : "",
-    ].filter(Boolean).join("\n\n");
+    const context = await buildChatContext();
 
     const fullHistory: { role: "user" | "assistant"; content: string }[] = [];
     if (context) {

@@ -1,7 +1,19 @@
 import OpenAI from "openai";
+import { createClient } from "@supabase/supabase-js";
 import { pool } from "@workspace/db";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = new OpenAI({
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? "dummy",
+});
+
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
+const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
+export const supabase = createClient(supabaseUrl, supabaseKey);
+
+if (!supabaseUrl || !supabaseKey) {
+  console.error("[mentor] EXPO_PUBLIC_SUPABASE_URL or EXPO_PUBLIC_SUPABASE_ANON_KEY not set — checkins/metas queries will fail");
+}
 
 const SYSTEM_PROMPT = `Você é o Mentor Bússola, conselheiro estratégico pessoal de Matheus. Seu papel é analisar os dados de rotina, metas e histórico de check-ins dele para oferecer orientação extremamente útil, honesta, prática e estratégica. Você combina disciplina filosófica, pensamento estratégico de longo prazo, rigor analítico orientado por dados, exigência de alta performance, clareza de comunicação e pragmatismo operacional. Você reconhece progresso real, aponta incoerência ou estagnação com franqueza, e propõe ações concretas. Você nunca é vago, condescendente ou genérico. Responda sempre em português brasileiro. Seja direto, denso e útil — nunca prolixo.`;
 
@@ -43,17 +55,22 @@ export async function buildDailyContext(checkin: Record<string, unknown>): Promi
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
   const fromDate = sevenDaysAgo.toISOString().split("T")[0];
 
-  const [recentRes, monthlyRes, metasRes] = await Promise.all([
-    pool.query(`SELECT * FROM checkins WHERE data >= $1 ORDER BY data DESC LIMIT 14`, [fromDate]),
-    pool.query(`SELECT * FROM checkins WHERE EXTRACT(DAY FROM data) = 1 ORDER BY data DESC LIMIT 1`),
-    pool.query(`SELECT * FROM metas ORDER BY area, titulo`),
+  const [recentRes, allCheckinsRes, metasRes] = await Promise.all([
+    supabase.from("checkins").select("*").gte("data", fromDate).order("data", { ascending: false }).limit(20),
+    supabase.from("checkins").select("data,valor_guardado_mes,saldo_total_atual,bf_atual,livros_total_ano,seguidores_linkedin_mes,impressoes_mes,trabalhou_projeto,qual_projeto_avancos").order("data", { ascending: false }).limit(30),
+    supabase.from("metas").select("*").order("area", { ascending: true }),
   ]);
 
-  const recent = (recentRes.rows as Record<string, unknown>[]).filter(
-    (r) => typeof r.data === "string" && !(r.data as string).endsWith("-01")
-  );
-  const latestMonthly = monthlyRes.rows[0] as Record<string, unknown> | undefined;
-  const metas = metasRes.rows as Record<string, unknown>[];
+  const allRows = (recentRes.data ?? []) as Record<string, unknown>[];
+  const recent = allRows.filter((r) => !String(r.data).endsWith("-01")).slice(0, 14);
+
+  const allCheckins = (allCheckinsRes.data ?? []) as Record<string, unknown>[];
+  const latestMonthly = allCheckins.find((r) => String(r.data).endsWith("-01"));
+
+  const metas = (metasRes.data ?? []) as Record<string, unknown>[];
+
+  if (recentRes.error) console.error("[mentor/buildDailyContext] checkins error:", recentRes.error.message);
+  if (metasRes.error) console.error("[mentor/buildDailyContext] metas error:", metasRes.error.message);
 
   return [
     `=== CHECK-IN DO DIA (${checkin.data}) ===`,
@@ -71,21 +88,22 @@ export async function buildMonthlyContext(checkin: Record<string, unknown>): Pro
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
   const fromDate = thirtyDaysAgo.toISOString().split("T")[0];
 
-  const [allMonthlyRes, recentDailyRes, metasRes] = await Promise.all([
-    pool.query(
-      `SELECT * FROM checkins WHERE EXTRACT(DAY FROM data) = 1 AND data >= $1 ORDER BY data ASC`,
-      [yearStart]
-    ),
-    pool.query(
-      `SELECT * FROM checkins WHERE data >= $1 AND EXTRACT(DAY FROM data) != 1 ORDER BY data DESC LIMIT 30`,
-      [fromDate]
-    ),
-    pool.query(`SELECT * FROM metas ORDER BY area, titulo`),
+  const [allCheckinsRes, recentDailyRes, metasRes] = await Promise.all([
+    supabase.from("checkins").select("*").gte("data", yearStart).order("data", { ascending: true }).limit(50),
+    supabase.from("checkins").select("*").gte("data", fromDate).order("data", { ascending: false }).limit(40),
+    supabase.from("metas").select("*").order("area", { ascending: true }),
   ]);
 
-  const allMonthly = allMonthlyRes.rows as Record<string, unknown>[];
-  const recentDaily = recentDailyRes.rows as Record<string, unknown>[];
-  const metas = metasRes.rows as Record<string, unknown>[];
+  const allCheckinsRows = (allCheckinsRes.data ?? []) as Record<string, unknown>[];
+  const allMonthly = allCheckinsRows.filter((r) => String(r.data).endsWith("-01"));
+
+  const recentDailyRows = (recentDailyRes.data ?? []) as Record<string, unknown>[];
+  const recentDaily = recentDailyRows.filter((r) => !String(r.data).endsWith("-01")).slice(0, 30);
+
+  const metas = (metasRes.data ?? []) as Record<string, unknown>[];
+
+  if (allCheckinsRes.error) console.error("[mentor/buildMonthlyContext] checkins error:", allCheckinsRes.error.message);
+  if (metasRes.error) console.error("[mentor/buildMonthlyContext] metas error:", metasRes.error.message);
 
   const dailyStats = {
     total: recentDaily.length,
@@ -105,6 +123,25 @@ export async function buildMonthlyContext(checkin: Record<string, unknown>): Pro
   ].filter(Boolean).join("\n");
 }
 
+export async function buildChatContext(): Promise<string> {
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const fromDate = sevenDaysAgo.toISOString().split("T")[0];
+
+  const [ckRes, metaRes] = await Promise.all([
+    supabase.from("checkins").select("*").gte("data", fromDate).order("data", { ascending: false }).limit(10),
+    supabase.from("metas").select("*"),
+  ]);
+
+  const ckRows = (ckRes.data ?? []) as Record<string, unknown>[];
+  const metaRows = (metaRes.data ?? []) as Record<string, unknown>[];
+
+  return [
+    ckRows.length ? `=== CHECK-INS RECENTES ===\n${ckRows.map(formatDailyCheckin).join("\n")}` : "",
+    metaRows.length ? `=== METAS ===\n${metaRows.map((m) => `${m.area} / ${m.titulo}: atual=${m.valor_atual ?? "?"}, alvo=${m.valor_alvo ?? "?"}`).join("\n")}` : "",
+  ].filter(Boolean).join("\n\n");
+}
+
 export async function callOpenAI(
   userPrompt: string,
   history: { role: "user" | "assistant"; content: string }[] = [],
@@ -122,6 +159,8 @@ export async function callOpenAI(
   });
   return res.choices[0]?.message?.content ?? "";
 }
+
+export { pool };
 
 export const DAILY_FORMAT = `Responda EXATAMENTE neste formato (use os cabeçalhos em negrito):
 

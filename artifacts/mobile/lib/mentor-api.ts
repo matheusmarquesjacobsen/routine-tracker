@@ -11,11 +11,19 @@ export type MentorMessage = {
 
 export async function fetchMentorMessages(limit = 30): Promise<MentorMessage[]> {
   try {
-    const res = await fetch(`${BASE}/messages?limit=${limit}`);
-    if (!res.ok) return [];
+    const url = `${BASE}/messages?limit=${limit}`;
+    console.log(`[mentor-api] fetchMentorMessages → GET ${url}`);
+    const res = await fetch(url);
+    if (!res.ok) {
+      console.warn(`[mentor-api] fetchMentorMessages failed: HTTP ${res.status}`);
+      return [];
+    }
     const json = await res.json() as { messages: MentorMessage[] };
-    return json.messages ?? [];
-  } catch {
+    const msgs = json.messages ?? [];
+    console.log(`[mentor-api] fetchMentorMessages → loaded ${msgs.length} messages`);
+    return msgs;
+  } catch (err) {
+    console.error("[mentor-api] fetchMentorMessages error:", err);
     return [];
   }
 }
@@ -23,15 +31,25 @@ export async function fetchMentorMessages(limit = 30): Promise<MentorMessage[]> 
 export async function triggerDailyMentor(
   checkin: Record<string, unknown>,
 ): Promise<{ id: string; reply: string; created_at: string } | null> {
+  const url = `${BASE}/daily`;
+  console.log(`[mentor-api] triggerDailyMentor → POST ${url}`, { checkin_date: checkin.data });
   try {
-    const res = await fetch(`${BASE}/daily`, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ checkin }),
     });
-    if (!res.ok) return null;
-    return res.json() as Promise<{ id: string; reply: string; created_at: string }>;
-  } catch {
+    console.log(`[mentor-api] triggerDailyMentor → HTTP ${res.status}`);
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(no body)");
+      console.error(`[mentor-api] triggerDailyMentor failed: HTTP ${res.status}`, text);
+      return null;
+    }
+    const result = await res.json() as { id: string; reply: string; created_at: string };
+    console.log(`[mentor-api] triggerDailyMentor → OK, message id=${result.id}`);
+    return result;
+  } catch (err) {
+    console.error("[mentor-api] triggerDailyMentor network error:", err);
     return null;
   }
 }
@@ -39,15 +57,25 @@ export async function triggerDailyMentor(
 export async function triggerMonthlyMentor(
   checkin: Record<string, unknown>,
 ): Promise<{ id: string; reply: string; created_at: string } | null> {
+  const url = `${BASE}/monthly`;
+  console.log(`[mentor-api] triggerMonthlyMentor → POST ${url}`, { checkin_date: checkin.data });
   try {
-    const res = await fetch(`${BASE}/monthly`, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ checkin }),
     });
-    if (!res.ok) return null;
-    return res.json() as Promise<{ id: string; reply: string; created_at: string }>;
-  } catch {
+    console.log(`[mentor-api] triggerMonthlyMentor → HTTP ${res.status}`);
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(no body)");
+      console.error(`[mentor-api] triggerMonthlyMentor failed: HTTP ${res.status}`, text);
+      return null;
+    }
+    const result = await res.json() as { id: string; reply: string; created_at: string };
+    console.log(`[mentor-api] triggerMonthlyMentor → OK, message id=${result.id}`);
+    return result;
+  } catch (err) {
+    console.error("[mentor-api] triggerMonthlyMentor network error:", err);
     return null;
   }
 }
@@ -56,15 +84,25 @@ export async function sendChatMessage(
   message: string,
   history: { role: "user" | "assistant"; content: string }[],
 ): Promise<{ id: string; reply: string; created_at: string } | null> {
+  const url = `${BASE}/chat`;
+  console.log(`[mentor-api] sendChatMessage → POST ${url}`);
   try {
-    const res = await fetch(`${BASE}/chat`, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, history }),
     });
-    if (!res.ok) return null;
-    return res.json() as Promise<{ id: string; reply: string; created_at: string }>;
-  } catch {
+    console.log(`[mentor-api] sendChatMessage → HTTP ${res.status}`);
+    if (!res.ok) {
+      const text = await res.text().catch(() => "(no body)");
+      console.error(`[mentor-api] sendChatMessage failed: HTTP ${res.status}`, text);
+      return null;
+    }
+    const result = await res.json() as { id: string; reply: string; created_at: string };
+    console.log(`[mentor-api] sendChatMessage → OK, message id=${result.id}`);
+    return result;
+  } catch (err) {
+    console.error("[mentor-api] sendChatMessage network error:", err);
     return null;
   }
 }

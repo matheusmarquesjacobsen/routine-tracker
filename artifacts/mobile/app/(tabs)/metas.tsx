@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -318,6 +319,7 @@ export default function MetasScreen() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const yearCk = checkins.filter((c) => c.data >= YEAR_START);
@@ -334,10 +336,20 @@ export default function MetasScreen() {
   const sonoStatus: GoalStatus = yearCk.length === 0 ? "pendente" : sonoPct >= 80 ? "conquistado" : sonoPct >= 50 ? "em_andamento" : "pendente";
 
   // ── All metas found by hardcoded UUID — no title matching ─────────────────
+  type CkMonthly = Checkin & {
+    saldo_total_atual?: number | null;
+    bf_atual?: number | null;
+    livros_total_ano?: number | null;
+    seguidores_linkedin_mes?: number | null;
+    impressoes_mes?: number | null;
+  };
+  const ckM = checkins as CkMonthly[];
+
   const byId = (id: string) => metas.find((m) => m.id === id);
 
   const finMeta  = byId(META_IDS.reserva);
-  const finAtual = finMeta?.valor_atual ?? 0;
+  const finCk    = ckM.filter((c) => c.saldo_total_atual != null).sort((a, b) => b.data.localeCompare(a.data));
+  const finAtual = finCk[0]?.saldo_total_atual ?? finMeta?.valor_atual ?? 0;
   const finAlvo  = 60000;
   const finStatus: GoalStatus = finAtual >= finAlvo ? "conquistado" : finAtual > 0 ? "em_andamento" : "pendente";
 
@@ -347,14 +359,6 @@ export default function MetasScreen() {
   const inglesLevel: string | null = inglesRow?.unidade ?? null;
   const inglesConq  = inglesLevel === "C1" || inglesLevel === "C2";
   const inglesStatus: GoalStatus = inglesConq ? "conquistado" : inglesLevel ? "em_andamento" : "pendente";
-
-  type CkMonthly = Checkin & {
-    bf_atual?: number | null;
-    livros_total_ano?: number | null;
-    seguidores_linkedin_mes?: number | null;
-    impressoes_mes?: number | null;
-  };
-  const ckM = checkins as CkMonthly[];
 
   const livrosMeta  = byId(META_IDS.livros);
   const livrosCk    = ckM.filter((c) => c.livros_total_ano != null).sort((a, b) => b.data.localeCompare(a.data));

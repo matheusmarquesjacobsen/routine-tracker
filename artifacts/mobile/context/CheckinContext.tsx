@@ -51,6 +51,7 @@ type CheckinContextType = {
   error: string | null;
   setField: <K extends keyof CheckinForm>(key: K, value: CheckinForm[K]) => void;
   save: () => Promise<{ success: boolean; id?: string; record?: Checkin }>;
+  reload: () => Promise<void>;
 };
 
 const CheckinContext = createContext<CheckinContextType | null>(null);
@@ -69,32 +70,31 @@ export function CheckinProvider({ children }: { children: React.ReactNode }) {
     return () => { mounted.current = false; };
   }, []);
 
-  useEffect(() => {
-    const loadToday = async () => {
-      setIsLoading(true);
-      const today = localTodayString();
-      const { data, error: err } = await supabase
-        .from("checkins")
-        .select("*")
-        .eq("data", today)
-        .maybeSingle();
-      if (!mounted.current) return;
-      if (err) {
-        setError(err.message);
-      } else if (data) {
-        const { id, created_at, ...rest } = data as Checkin;
-        setForm(rest as CheckinForm);
-        setExistingId(id);
-        setSavedToday(true);
-      } else {
-        setForm(defaultForm());
-        setExistingId(null);
-        setSavedToday(false);
-      }
-      setIsLoading(false);
-    };
-    loadToday();
+  const reload = useCallback(async () => {
+    setIsLoading(true);
+    const today = localTodayString();
+    const { data, error: err } = await supabase
+      .from("checkins")
+      .select("*")
+      .eq("data", today)
+      .maybeSingle();
+    if (!mounted.current) return;
+    if (err) {
+      setError(err.message);
+    } else if (data) {
+      const { id, created_at, ...rest } = data as Checkin;
+      setForm(rest as CheckinForm);
+      setExistingId(id);
+      setSavedToday(true);
+    } else {
+      setForm(defaultForm());
+      setExistingId(null);
+      setSavedToday(false);
+    }
+    setIsLoading(false);
   }, []);
+
+  useEffect(() => { reload(); }, []);
 
   const setField = useCallback(
     <K extends keyof CheckinForm>(key: K, value: CheckinForm[K]) => {
@@ -138,7 +138,7 @@ export function CheckinProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <CheckinContext.Provider
-      value={{ form, existingId, isLoading, isSaving, savedToday, error, setField, save }}
+      value={{ form, existingId, isLoading, isSaving, savedToday, error, setField, save, reload }}
     >
       {children}
     </CheckinContext.Provider>

@@ -1,7 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import * as Haptics from "expo-haptics";
-import React, { useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -452,8 +453,10 @@ export default function CheckinScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === "dark" ? "dark" : "light"];
   const insets = useSafeAreaInsets();
-  const { form, setField, isSaving, savedToday, error, save } = useCheckin();
+  const { form, setField, isSaving, savedToday, error, save, reload } = useCheckin();
   const isWeb = Platform.OS === "web";
+
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
 
   const [tab, setTab] = useState<CheckinTab>("Diário");
   const mentorFiredRef = useRef(false);
